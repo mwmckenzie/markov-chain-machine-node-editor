@@ -1,0 +1,294 @@
+{
+  "format": "markov-machine",
+  "version": 3,
+  "name": "Once in B tries - catching a cold",
+  "nodes": [
+    {
+      "id": "dfmy8zdr",
+      "kind": "node",
+      "name": "Healthy",
+      "x": 0,
+      "y": 0,
+      "value": 995,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "eam9qvl5",
+      "kind": "splitter",
+      "name": "Catches it?",
+      "x": 256,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "Catches it",
+        "Stays healthy"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "k4m17sm0",
+      "kind": "node",
+      "name": "Ill",
+      "x": 528,
+      "y": 0,
+      "value": 5,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "ddsphmhj",
+      "kind": "node",
+      "name": "Recovered",
+      "x": 784,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "1w5wdz3l",
+      "kind": "source",
+      "name": "Chance per ill person",
+      "x": 0,
+      "y": 288,
+      "value": 0.002,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "vxtxoao2",
+      "kind": "dual",
+      "name": "Chance today",
+      "x": 288,
+      "y": 288,
+      "value": 0,
+      "op": 13,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "yvyyax9d",
+      "kind": "adjuster",
+      "name": "Set the chance",
+      "x": 560,
+      "y": 288,
+      "value": 0.5,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "4gqfydck",
+      "from": {
+        "node": "dfmy8zdr",
+        "pin": "out"
+      },
+      "to": {
+        "node": "eam9qvl5",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "s9mwmrtt",
+      "from": {
+        "node": "eam9qvl5",
+        "pin": "a"
+      },
+      "to": {
+        "node": "k4m17sm0",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "a8s5fmxe",
+      "from": {
+        "node": "eam9qvl5",
+        "pin": "b"
+      },
+      "to": {
+        "node": "dfmy8zdr",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "afq8yv8v",
+      "from": {
+        "node": "k4m17sm0",
+        "pin": "out"
+      },
+      "to": {
+        "node": "ddsphmhj",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "624b0ik2",
+      "from": {
+        "node": "1w5wdz3l",
+        "pin": "out"
+      },
+      "to": {
+        "node": "vxtxoao2",
+        "pin": "a"
+      }
+    },
+    {
+      "id": "2c9jid7v",
+      "from": {
+        "node": "k4m17sm0",
+        "pin": "read"
+      },
+      "to": {
+        "node": "vxtxoao2",
+        "pin": "b"
+      }
+    },
+    {
+      "id": "72u1gpmr",
+      "from": {
+        "node": "vxtxoao2",
+        "pin": "out"
+      },
+      "to": {
+        "node": "yvyyax9d",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "wle6xk1x",
+      "from": {
+        "node": "yvyyax9d",
+        "pin": "chance"
+      },
+      "to": {
+        "node": "eam9qvl5",
+        "pin": "chance"
+      }
+    }
+  ],
+  "defs": []
+}

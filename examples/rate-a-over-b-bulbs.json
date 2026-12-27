@@ -1,0 +1,322 @@
+{
+  "format": "markov-machine",
+  "version": 3,
+  "name": "Rate A over B - light bulbs wearing out",
+  "nodes": [
+    {
+      "id": "ho674eph",
+      "kind": "node",
+      "name": "Lit",
+      "x": 0,
+      "y": 0,
+      "value": 1000,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "h7me1z8c",
+      "kind": "splitter",
+      "name": "Burns out?",
+      "x": 256,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "Burns out",
+        "Stays lit"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "m2v8yepe",
+      "kind": "node",
+      "name": "Burnt out",
+      "x": 528,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "4bxdxcmb",
+      "kind": "source",
+      "name": "One per day",
+      "x": -256,
+      "y": 448,
+      "value": 1,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "b7fdjfps",
+      "kind": "node",
+      "name": "Day counter",
+      "x": 0,
+      "y": 448,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "i79qfsbm",
+      "kind": "source",
+      "name": "Wear per day",
+      "x": 0,
+      "y": 288,
+      "value": 0.002,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "8jpnrzu7",
+      "kind": "dual",
+      "name": "Chance today",
+      "x": 288,
+      "y": 288,
+      "value": 0,
+      "op": 14,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "yk2ajamr",
+      "kind": "adjuster",
+      "name": "Set the chance",
+      "x": 560,
+      "y": 288,
+      "value": 0.5,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "z7my3lff",
+      "from": {
+        "node": "ho674eph",
+        "pin": "out"
+      },
+      "to": {
+        "node": "h7me1z8c",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "ec53l2jd",
+      "from": {
+        "node": "h7me1z8c",
+        "pin": "a"
+      },
+      "to": {
+        "node": "m2v8yepe",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "20a03vru",
+      "from": {
+        "node": "h7me1z8c",
+        "pin": "b"
+      },
+      "to": {
+        "node": "ho674eph",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "w0wdh81z",
+      "from": {
+        "node": "4bxdxcmb",
+        "pin": "out"
+      },
+      "to": {
+        "node": "b7fdjfps",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "h4toi9f5",
+      "from": {
+        "node": "i79qfsbm",
+        "pin": "out"
+      },
+      "to": {
+        "node": "8jpnrzu7",
+        "pin": "a"
+      }
+    },
+    {
+      "id": "4gclo21x",
+      "from": {
+        "node": "b7fdjfps",
+        "pin": "read"
+      },
+      "to": {
+        "node": "8jpnrzu7",
+        "pin": "b"
+      }
+    },
+    {
+      "id": "c1nffxey",
+      "from": {
+        "node": "8jpnrzu7",
+        "pin": "out"
+      },
+      "to": {
+        "node": "yk2ajamr",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "mlb6bxpg",
+      "from": {
+        "node": "yk2ajamr",
+        "pin": "chance"
+      },
+      "to": {
+        "node": "h7me1z8c",
+        "pin": "chance"
+      }
+    }
+  ],
+  "defs": []
+}

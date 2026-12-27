@@ -1,0 +1,283 @@
+{
+  "format": "markov-machine",
+  "version": 3,
+  "name": "Rate A over B - weekly steps",
+  "nodes": [
+    {
+      "id": "roym2nv5",
+      "kind": "node",
+      "name": "Working",
+      "x": 0,
+      "y": 0,
+      "value": 1000,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "oxpf55m4",
+      "kind": "splitter",
+      "name": "Breaks?",
+      "x": 256,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "Breaks",
+        "Keeps working"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "t8lyen27",
+      "kind": "node",
+      "name": "Broken",
+      "x": 528,
+      "y": 0,
+      "value": 0,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "9lqdyoos",
+      "kind": "source",
+      "name": "Breakdowns per day",
+      "x": 0,
+      "y": 288,
+      "value": 0.1,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "6pvsv4aa",
+      "kind": "source",
+      "name": "Days per step",
+      "x": 0,
+      "y": 448,
+      "value": 7,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "6bbqmyu0",
+      "kind": "dual",
+      "name": "Chance per step",
+      "x": 288,
+      "y": 288,
+      "value": 0,
+      "op": 14,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    },
+    {
+      "id": "nv7uup2i",
+      "kind": "adjuster",
+      "name": "Set the chance",
+      "x": 560,
+      "y": 288,
+      "value": 0.5,
+      "op": 2,
+      "chance": 0.5,
+      "routes": [
+        "A",
+        "B"
+      ],
+      "smooth": {
+        "on": false,
+        "obs": [
+          0,
+          1
+        ],
+        "map": [
+          0,
+          1
+        ],
+        "freq": 0.1,
+        "damp": 1,
+        "response": 0
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "gn6jphj6",
+      "from": {
+        "node": "roym2nv5",
+        "pin": "out"
+      },
+      "to": {
+        "node": "oxpf55m4",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "fvywlbzn",
+      "from": {
+        "node": "oxpf55m4",
+        "pin": "a"
+      },
+      "to": {
+        "node": "t8lyen27",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "iqu9zvkk",
+      "from": {
+        "node": "oxpf55m4",
+        "pin": "b"
+      },
+      "to": {
+        "node": "roym2nv5",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "lfoq2grp",
+      "from": {
+        "node": "9lqdyoos",
+        "pin": "out"
+      },
+      "to": {
+        "node": "6bbqmyu0",
+        "pin": "a"
+      }
+    },
+    {
+      "id": "6gf6urvc",
+      "from": {
+        "node": "6pvsv4aa",
+        "pin": "out"
+      },
+      "to": {
+        "node": "6bbqmyu0",
+        "pin": "b"
+      }
+    },
+    {
+      "id": "luas5wki",
+      "from": {
+        "node": "6bbqmyu0",
+        "pin": "out"
+      },
+      "to": {
+        "node": "nv7uup2i",
+        "pin": "in"
+      }
+    },
+    {
+      "id": "av4ui8ik",
+      "from": {
+        "node": "nv7uup2i",
+        "pin": "chance"
+      },
+      "to": {
+        "node": "oxpf55m4",
+        "pin": "chance"
+      }
+    }
+  ],
+  "defs": []
+}

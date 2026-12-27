@@ -1,0 +1,30 @@
+:root { color-scheme: dark; font: 16px/1.6 'Roboto Variable', Roboto, system-ui, sans-serif; background: #151515; color: #dedede; scroll-padding-top: 20px; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1160px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding: 0 24px; }
+a { color: #6db3ff; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid #5aa9ff; outline-offset: 2px; }
+nav { position: sticky; top: 0; align-self: start; max-height: 100dvh; overflow: auto; padding: 36px 4px; font-size: 14px; }
+nav ul { list-style: none; margin: 20px 0; padding: 0; }
+nav li a { display: block; padding: 4px 0; color: #b4b4b4; text-decoration: none; }
+nav li a:hover { color: #fff; }
+.open { display: inline-block; background: #0070e0; color: #fff; padding: 7px 14px; border-radius: 4px; text-decoration: none; }
+main { padding: 28px 0 80px; }
+h1, h2, h3 { line-height: 1.25; color: #fff; text-wrap: balance; }
+h1 { font-size: 34px; margin: 0 0 16px; }
+h2 { font-size: 24px; margin: 52px 0 14px; padding-top: 20px; border-top: 1px solid #333; }
+h3 { font-size: 18px; margin: 30px 0 8px; }
+p, li { max-width: 72ch; }
+img { max-width: 100%; height: auto; display: block; border: 1px solid #333; border-radius: 6px; }
+.table { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid #303030; }
+th { color: #a3a3a3; font-weight: 500; }
+td:first-child { min-width: 120px; }
+code { font: 14px/1.5 ui-monospace, Consolas, monospace; background: #242424; padding: 1px 5px; border-radius: 3px; }
+pre { background: #0f0f0f; border: 1px solid #303030; border-radius: 6px; padding: 14px 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+@media (max-width: 800px) {
+  body { display: block; padding: 0 16px; }
+  nav { position: static; max-height: none; padding: 20px 0 0; }
+  nav ul { columns: 2; }
+}

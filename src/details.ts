@@ -3,6 +3,7 @@ import { Chart, SERIES } from './chart';
 import type { Series } from './chart';
 import type { Doc } from './doc';
 import { choice, equations, format, h, icon, numberBox, pinShape, textBox } from './dom';
+import { FRAME_COLORS } from './frames';
 import { colorOf, defOf, facesOf, issuesOf, orderSurface, pinsOf, repair, setSetting, settingOf, surfaceOf, toggleShown, wireInto } from './graph';
 import type { Face, GNode } from './graph';
 import { KINDS, PORT_TYPES, TYPES } from './kinds';
@@ -21,6 +22,7 @@ export class Details {
 
   constructor(private readonly root: HTMLElement, private doc: Doc, private machine: Machine) {}
   onOpen: (def: string) => void = () => {};
+  onFrameColor: (color: string) => void = () => {};
   /** whether the open graph is a custom node */
   inNode = false;
 
@@ -40,13 +42,13 @@ export class Details {
   sync() {
     const n = this.doc.only, g = this.doc.graph;
     const issues = n ? issuesOf(g, n) : [];
-    const signature = JSON.stringify([[...this.doc.selected], issues, n?.smooth.on, n?.op, n?.routes, n && [!!wireInto(g, n.id, 'chance'), !!wireInto(g, n.id, 'in')], n && [colorOf(g, n), pinsOf(g, n).map((p) => [p.label, p.type, !!wireInto(g, n.id, p.id)]), facesOf(g, n).map((f) => f.id), Object.keys(n.values ?? {})], this.inNode, !n && this.inNode && surfaceOf(g).map((f) => [f.id, f.used, f.pin?.type, f.setting?.value, f.name]), g.color]);
+    const signature = JSON.stringify([[...this.doc.selected], [...this.doc.frames], issues, n?.smooth.on, n?.op, n?.routes, n && [!!wireInto(g, n.id, 'chance'), !!wireInto(g, n.id, 'in')], n && [colorOf(g, n), pinsOf(g, n).map((p) => [p.label, p.type, !!wireInto(g, n.id, p.id)]), facesOf(g, n).map((f) => f.id), Object.keys(n.values ?? {})], this.inNode, !n && this.inNode && surfaceOf(g).map((f) => [f.id, f.used, f.pin?.type, f.setting?.value, f.name]), g.color]);
     if (signature !== this.signature) {
       this.signature = signature;
       this.boxes = [];
       this.name = null;
       this.fed = [];
-      this.root.replaceChildren(...(n ? this.one(n, issues) : this.doc.selected.size ? this.many() : this.none()));
+      this.root.replaceChildren(...(n ? this.one(n, issues) : this.doc.selected.size ? this.many() : this.doc.frames.size ? this.framed() : this.none()));
     }
     for (const b of this.boxes) b.sync();
     this.tick();
@@ -146,8 +148,29 @@ export class Details {
       this.history(),
     ];
   }
+  private framed() {
+    const ids = [...this.doc.frames], first = () => this.doc.frame(ids[0]!), one = ids.length === 1, rows: HTMLElement[] = [];
+    const head = h('div', { class: 'details-head' }, h('div', {}, h('b', {}, one ? 'Frame' : `${ids.length} frames selected`), h('small', {}, 'A titled box behind a group of parts. The machine runs the same with and without it.')));
+    if (one) {
+      const name = textBox(() => first()?.name ?? '', (v) => this.doc.edit(() => { first()!.name = v; }), 'Name');
+      this.boxes.push(name);
+      this.name = name;
+      rows.push(h('label', { class: 'field' }, h('span', {}, 'Name'), name));
+    }
+    const colors = Object.entries(FRAME_COLORS).map(([name, color]) => {
+      const label = name[0]!.toUpperCase() + name.slice(1);
+      return { name, button: h('button', { class: 'swatch', style: `background:${color}`, title: label, 'aria-label': label, onclick: () => this.onFrameColor(name) }) };
+    });
+    this.boxes.push({ sync: () => {
+      head.style.setProperty('--kind', FRAME_COLORS[first()?.color ?? ''] ?? '#444');
+      for (const { name, button } of colors) button.setAttribute('aria-pressed', String(ids.every((id) => this.doc.frame(id)?.color === name)));
+    } });
+    rows.push(h('div', { class: 'field' }, h('span', {}, 'Color'), h('span', { class: 'swatches', role: 'group', 'aria-label': 'Color' }, ...colors.map((c) => c.button))));
+    return [head, h('section', {}, ...rows, h('p', { class: 'hint' }, 'Drag the title bar to move the frame, with everything that is completely inside it. Drag an edge or a corner to resize it. Delete removes the frame, and the parts stay.'))];
+  }
   private many() {
-    return [h('div', { class: 'details-head' }, h('div', {}, h('b', {}, `${this.doc.selected.size} parts selected`), h('small', {}, 'Their numbers over time, side by side.'))), this.history()];
+    const frames = this.doc.frames.size;
+    return [h('div', { class: 'details-head' }, h('div', {}, h('b', {}, `${this.doc.selected.size} parts${frames ? ` and ${frames} ${frames === 1 ? 'frame' : 'frames'}` : ''} selected`), h('small', {}, 'Their numbers over time, side by side.'))), this.history()];
   }
   /** What the custom node shows: a preview, and two lists to name and arrange it. */
   private surface() {
@@ -217,7 +240,7 @@ export class Details {
   }
   private none() {
     const keys: [string, string][] = [
-      ['Right-click', 'Add a part'], ['Drag from a pin', 'Connect, or add a part that fits'], ['Right-drag', 'Move around'], ['Wheel', 'Zoom'], ['Drag', 'Select several'],
+      ['Right-click', 'Add a part'], ['Drag from a pin', 'Connect, or add a part that fits'], ['Right-drag', 'Move around'], ['Wheel', 'Zoom'], ['Drag', 'Select several'], ['C', 'Frame the selected parts'],
       ['Alt+click', 'Break a wire or a pin’s links'], ['Ctrl+drag a pin', 'Move its wires'], ['Double-click', 'Rename a part, or open a custom node'], ['Ctrl+S', 'Save'], ['F / Home', 'Show selected / everything'], ['Ctrl+Z / Y', 'Undo / redo'], ['Space', 'Play or pause'], ['. (period)', 'One step'],
     ];
     const keep = <T extends { sync(): void }>(b: T) => (this.boxes.push(b), b);

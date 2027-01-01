@@ -75,9 +75,9 @@ export function openPalette(x: number, y: number, { items, title = 'Add a part',
   search.focus({ preventScroll: true });
 }
 
-export type Action = [label: string, keys: string, run: () => void];
+export type Action = [label: string, keys: string, run: () => void, color?: string];
 export function openActions(x: number, y: number, title: string, actions: Action[]) {
-  const items = actions.map(([label, keys, run]) => h('button', { class: 'menu-item action', role: 'menuitem', onclick: () => { closeMenu(); run(); } }, h('span', {}, label), h('kbd', {}, keys)));
+  const items = actions.map(([label, keys, run, color]) => h('button', { class: 'menu-item action', role: 'menuitem', onclick: () => { closeMenu(); run(); } }, color && h('i', { class: 'swatch', style: `background:${color}` }), h('span', {}, label), h('kbd', {}, keys)));
   const menu = h('div', { class: 'menu', role: 'menu' }, h('div', { class: 'menu-title' }, title), ...items);
   menu.addEventListener('keydown', (e) => {
     e.stopPropagation();

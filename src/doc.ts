@@ -1,9 +1,14 @@
 // The open machine: the graph, what is selected, undo and redo.
+import { removeFrames } from './frames';
+import type { Frame } from './frames';
 import { emptyGraph, findNode, removeNodes } from './graph';
 import type { GNode, Graph } from './graph';
 
 export class Doc {
+  /** the selected parts */
   readonly selected = new Set<string>();
+  /** the selected frames. They are kept apart, because whatever reads `selected` expects parts. */
+  readonly frames = new Set<string>();
   wire: string | null = null;
   private undos: string[] = [];
   private redos: string[] = [];
@@ -16,6 +21,9 @@ export class Doc {
   get only(): GNode | undefined {
     return this.selected.size === 1 ? this.node([...this.selected][0]!) : undefined;
   }
+
+  frame = (id: string): Frame | undefined => this.graph.frames?.find((f) => f.id === id);
+  get any() { return this.selected.size + this.frames.size > 0; }
 
   /** Changes the graph as one step that can be undone. */
   edit(change: (g: Graph) => void) {
@@ -67,20 +75,27 @@ export class Doc {
 
   private tidy() {
     for (const id of this.selected) if (!this.node(id)) this.selected.delete(id);
+    for (const id of this.frames) if (!this.frame(id)) this.frames.delete(id);
     if (!this.graph.wires.some((w) => w.id === this.wire)) this.wire = null;
   }
 
-  select(ids: Iterable<string>, wire: string | null = null) {
-    const next = [...ids];
-    if (wire === this.wire && next.length === this.selected.size && next.every((id) => this.selected.has(id))) return;
+  /** Selects these parts, this wire and these frames, and nothing else. */
+  select(ids: Iterable<string>, wire: string | null = null, frames: Iterable<string> = []) {
+    const next = [...ids], boxes = [...frames], same = (a: string[], b: Set<string>) => a.length === b.size && a.every((id) => b.has(id));
+    if (wire === this.wire && same(next, this.selected) && same(boxes, this.frames)) return;
     this.selected.clear();
+    this.frames.clear();
     for (const id of next) this.selected.add(id);
+    for (const id of boxes) this.frames.add(id);
     this.wire = wire;
     this.changed(false);
   }
 
   deleteSelected() {
     if (this.wire) this.edit((g) => { g.wires = g.wires.filter((w) => w.id !== this.wire); });
-    else if (this.selected.size) this.edit((g) => removeNodes(g, new Set(this.selected)));
+    else if (this.any) this.edit((g) => {
+      removeNodes(g, new Set(this.selected));
+      removeFrames(g, new Set(this.frames));
+    });
   }
 }

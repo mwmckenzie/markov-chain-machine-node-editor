@@ -2,13 +2,15 @@
 import { sparkline } from './chart';
 import type { Doc } from './doc';
 import { choice, equations, format, h, icon, numberBox, pinShape, svg } from './dom';
-import { bringDef, colorOf, connect, facesOf, findPin, isShown, issuesOf, makeNode, pinsOf, repair, same, setSetting, settingOf, splitterFlows, tryConnect, toggleShown, typeOf, uid, wireInto, wiresAt } from './graph';
+import { FRAME_COLORS, TITLE, MIN_H, MIN_W, addFrames, around, holds, makeFrame, removeFrames } from './frames';
+import type { Box, Frame } from './frames';
+import { bringDef, colorOf, connect, facesOf, findPin, isShown, issuesOf, makeNode, pinsOf, removeNodes, repair, same, setSetting, settingOf, splitterFlows, tryConnect, toggleShown, typeOf, uid, wireInto, wiresAt } from './graph';
 import type { End, GNode, Graph } from './graph';
 import { KINDS, PORT_TYPES, TYPES } from './kinds';
 import type { Pin, WireType } from './kinds';
 import type { Machine } from './machine';
 import { itemOf, openActions, openPalette } from './palette';
-import type { Item } from './palette';
+import type { Action, Item } from './palette';
 
 const GRID = 16, SPARK_W = 88, SPARK_H = 20;
 const snap = (v: number) => Math.round(v / GRID) * GRID;
@@ -34,13 +36,19 @@ interface View {
 interface Line { group: SVGElement; hit: SVGElement; path: SVGElement; flow: SVGElement }
 
 type Drag =
+  | { what: 'size'; start: XY; id: string; edge: string; from: Box }
   | { what: 'pan'; button: number; start: XY; from: XY; moved: boolean; target: Element }
-  | { what: 'nodes'; start: XY; from: Map<string, XY>; moved: boolean; id: string; add: boolean }
-  | { what: 'box'; start: XY; keep: Set<string>; box: HTMLElement }
+  | { what: 'nodes'; start: XY; from: Map<string, XY>; frames: Map<string, XY>; moved: boolean; id: string; add: boolean }
+  | { what: 'box'; start: XY; keep: Set<string>; keepFrames: Set<string>; box: HTMLElement }
   | { what: 'wire'; ends: End[]; removed: boolean; over: End | null };
 
 export class Editor {
   private readonly world = h('div', { class: 'world' });
+  /** behind the wires and the parts */
+  private readonly back = h('div', { class: 'frames' });
+  private readonly boxes = new Map<string, HTMLElement>();
+  /** From far away, the titles are written once more in front of the parts, so that nothing hides them. The mouse goes through. */
+  private readonly labels = h('div', { class: 'frame-labels', 'aria-hidden': 'true' });
   private readonly wires = svg('svg', { class: 'wires', width: 1, height: 1 });
   private readonly loose = svg('g', { class: 'loose' });
   private readonly tip = h('div', { class: 'wire-tip', hidden: true });
@@ -72,7 +80,7 @@ export class Editor {
 
   constructor(readonly root: HTMLElement, private doc: Doc, private machine: Machine) {
     this.wires.append(this.loose);
-    this.world.append(this.wires);
+    this.world.append(this.back, this.wires, this.labels);
     root.append(this.world, this.tip);
     root.addEventListener('pointerdown', this.down);
     root.addEventListener('pointermove', this.move);
@@ -88,7 +96,7 @@ export class Editor {
       const target = document.elementFromPoint(e.clientX, e.clientY), def = this.doc.node(target?.closest<HTMLElement>('.node')?.dataset.id ?? '')?.def;
       if (!target || target.closest('input, select, button')) return;
       if (def) this.onOpen(def);
-      else if (target.closest('.head')) this.onRename();
+      else if (target.closest('.head, .frame-title')) this.onRename();
     });
     this.look();
   }
@@ -105,8 +113,10 @@ export class Editor {
       v.root.remove();
     }
     for (const l of this.lines.values()) l.group.remove();
+    this.back.replaceChildren();
     this.views.clear();
     this.lines.clear();
+    this.boxes.clear();
     this.sync();
     if (place) {
       Object.assign(this.pan, place.pan);
@@ -130,6 +140,7 @@ export class Editor {
     this.root.style.setProperty('--coarse', `${fine * 8}px`);
     this.root.style.setProperty('--at', `${this.pan.x}px ${this.pan.y}px`);
     this.root.classList.toggle('far', this.zoom < 0.45);
+    this.titles();
     this.onZoom(this.zoom);
   }
   zoomBy(factor: number, at?: XY) {
@@ -141,22 +152,116 @@ export class Editor {
     this.pan.y = p.y - box.top - before.y * this.zoom;
     this.look();
   }
-  /** Shows the selected parts, or all of them. */
+  /** Shows the selected parts and frames, or all of them. */
   fit(all = false) {
-    const nodes = this.doc.graph.nodes.filter((n) => all || !this.doc.selected.size || this.doc.selected.has(n.id));
+    const shown = all || !this.doc.any ? this.everything() : this.chosen();
     const { clientWidth: w, clientHeight: ht } = this.root;
-    if (!nodes.length) {
+    if (!shown.length) {
       Object.assign(this.pan, { x: w / 2, y: ht / 2 });
       this.zoom = 1;
       return this.look();
     }
-    const size = (n: GNode) => this.views.get(n.id)!.root;
-    const x0 = Math.min(...nodes.map((n) => n.x)), y0 = Math.min(...nodes.map((n) => n.y));
-    const x1 = Math.max(...nodes.map((n) => n.x + size(n).offsetWidth)), y1 = Math.max(...nodes.map((n) => n.y + size(n).offsetHeight));
+    const x0 = Math.min(...shown.map((b) => b.x)), y0 = Math.min(...shown.map((b) => b.y));
+    const x1 = Math.max(...shown.map((b) => b.x + b.w)), y1 = Math.max(...shown.map((b) => b.y + b.h));
     this.zoom = Math.max(0.12, Math.min(1, (w - 80) / (x1 - x0), (ht - 120) / (y1 - y0)));
     this.pan.x = w / 2 - ((x0 + x1) / 2) * this.zoom;
     this.pan.y = ht / 2 - ((y0 + y1) / 2) * this.zoom;
     this.look();
+  }
+
+  // Frames
+
+  /** A part with its size. Only the browser knows how large a part is. */
+  private boxOf(n: GNode): Box {
+    const { offsetWidth: w, offsetHeight: ht } = this.views.get(n.id)!.root;
+    return { x: n.x, y: n.y, w, h: ht };
+  }
+  private everything = (): Box[] => [...this.doc.graph.nodes.map((n) => this.boxOf(n)), ...(this.doc.graph.frames ?? [])];
+  private chosen = (): Box[] => [...[...this.doc.selected].map((id) => this.boxOf(this.doc.node(id)!)), ...[...this.doc.frames].map((id) => this.doc.frame(id)!)];
+  /** What is completely inside some frames right now. This is worked out when it is needed, and never saved. */
+  private inside(ids: Iterable<string>) {
+    const g = this.doc.graph, outer = [...ids].map((id) => this.doc.frame(id)!);
+    return {
+      nodes: g.nodes.filter((n) => outer.some((f) => holds(f, this.boxOf(n)))),
+      frames: (g.frames ?? []).filter((i) => outer.some((f) => f !== i && holds(f, i))),
+    };
+  }
+  /** Draws a frame around what is selected, or an empty one in the middle of the view. */
+  addFrame() {
+    if (this.drag) return;
+    const chosen = this.chosen();
+    let box: Box;
+    if (chosen.length) box = around(chosen);
+    else {
+      // From far away it is larger, so that it always looks the same size.
+      const r = this.root.getBoundingClientRect(), at = this.toWorld({ x: r.left + r.width / 2, y: r.top + r.height / 2 }), far = Math.max(1, 1 / this.zoom);
+      const w = snap(400 * far), ht = snap(240 * far);
+      box = { x: snap(at.x - w / 2), y: snap(at.y - ht / 2), w, h: ht };
+      while (this.doc.graph.frames?.some((f) => f.x === box.x && f.y === box.y)) {
+        box.x += GRID * 2;
+        box.y += GRID * 2;
+      }
+    }
+    const f = makeFrame(box);
+    this.doc.edit((g) => addFrames(g, [f]));
+    this.doc.select([], null, [f.id]);
+    this.onRename();
+  }
+  private fitFrames() {
+    const ids = [...this.doc.frames];
+    this.doc.edit(() => {
+      // Inner frames first, so that the outer ones fit around the result.
+      for (const f of ids.map((id) => this.doc.frame(id)!).sort((a, b) => a.w * a.h - b.w * b.h)) {
+        const { nodes, frames } = this.inside([f.id]), boxes = [...nodes.map((n) => this.boxOf(n)), ...frames];
+        if (boxes.length) Object.assign(f, around(boxes));
+      }
+    });
+  }
+  private drawFrames() {
+    const all = this.doc.graph.frames ?? [], ids = new Set(all.map((f) => f.id));
+    for (const [id, el] of this.boxes) if (!ids.has(id)) {
+      el.remove();
+      this.boxes.delete(id);
+    }
+    for (const f of all) {
+      let el = this.boxes.get(f.id);
+      if (!el) {
+        el = h('div', { class: 'frame', 'data-frame': f.id }, h('div', { class: 'frame-title' }, h('span')), ...['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'].map((edge) => h('div', { class: 'frame-edge', 'data-edge': edge })));
+        this.boxes.set(f.id, el);
+        this.back.append(el);
+      }
+      const title = el.firstElementChild as HTMLElement;
+      title.firstElementChild!.textContent = title.title = f.name;
+      el.style.setProperty('--frame', FRAME_COLORS[f.color]!);
+      el.classList.toggle('selected', this.doc.frames.has(f.id));
+      this.place(f);
+    }
+    this.titles();
+  }
+  private place(f: Frame) {
+    Object.assign(this.boxes.get(f.id)!.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` });
+  }
+  /** Keeps the titles readable from far away: they get larger, and grow out of their frames at the top. Where the title of
+   * a frame inside would cover it, a title moves further up. Smaller frames lie in front of larger ones. */
+  private titles() {
+    const far = Math.max(1, 1 / this.zoom), row = Math.max(TITLE, 24 * far), done: { f: Frame; top: number }[] = [];
+    for (const layer of [this.back, this.labels]) {
+      layer.style.setProperty('--far', String(far));
+      layer.style.setProperty('--row', `${row}px`);
+    }
+    const all = [...(this.doc.graph.frames ?? [])].sort((a, b) => a.w * a.h - b.w * b.h);
+    all.forEach((f, i) => {
+      const el = this.boxes.get(f.id);
+      if (!el) return;
+      let top = f.y + TITLE - row;
+      const covers = (d: (typeof done)[number]) => d.top < top + row && d.f.y + TITLE > top;
+      const inner = done.filter((d) => holds(f, d.f));
+      for (let d = inner.find(covers); d; d = inner.find(covers)) top = d.top - row;
+      done.push({ f, top });
+      el.style.setProperty('--bar', `${f.y + TITLE - top}px`);
+      el.style.zIndex = String(all.length - i);
+    });
+    this.labels.replaceChildren(...(row > TITLE ? done : []).reverse().map(({ f, top }) => h('div', { style: `left:${f.x}px;top:${top}px;max-width:${f.w}px;--frame:${FRAME_COLORS[f.color]}` }, f.name)));
   }
 
   // Drawing
@@ -207,6 +312,7 @@ export class Editor {
       l.group.setAttribute('class', `wire ${type}${this.doc.wire === w.id ? ' selected' : ''}`);
       l.group.style.setProperty('--wire', TYPES[type].color);
     }
+    this.drawFrames();
     this.route();
     this.tick();
   }
@@ -427,28 +533,34 @@ export class Editor {
   }
 
   private clip(): string {
-    const ids = this.doc.selected, { nodes, wires, defs } = this.doc.graph;
-    return JSON.stringify({ nodes: nodes.filter((n) => ids.has(n.id)), wires: wires.filter((w) => ids.has(w.from.node) && ids.has(w.to.node)), defs });
+    const ids = this.doc.selected, { nodes, wires, defs, frames = [] } = this.doc.graph;
+    return JSON.stringify({ frames: frames.filter((f) => this.doc.frames.has(f.id)), nodes: nodes.filter((n) => ids.has(n.id)), wires: wires.filter((w) => ids.has(w.from.node) && ids.has(w.to.node)), defs });
   }
   private clipboard = '';
   copy() {
-    if (this.doc.selected.size) this.clipboard = this.clip();
+    if (this.doc.any) this.clipboard = this.clip();
   }
   paste(text = this.clipboard, offset?: XY) {
     if (!text) return;
-    const { nodes: all, wires: links, defs }: Graph = JSON.parse(text);
+    const { nodes: all, wires: links, defs, frames = [] }: Graph = JSON.parse(text);
     const nodes = all.filter((n) => {
       const def = defs.find((d) => d.id === n.def);
       return n.kind === 'custom' ? def && this.allows(itemOf('custom', def)) : !n.port || this.items().some((i) => i.kind === n.kind);
     });
     const ids = new Map(nodes.map((n) => [n.id, uid()])), wires = links.filter((w) => ids.has(w.from.node) && ids.has(w.to.node));
-    if (!nodes.length) return;
+    const both = [...nodes, ...frames];
+    if (!both.length) return;
     const spot = this.spot();
-    const by = offset ?? { x: snap(spot.x - Math.min(...nodes.map((n) => n.x))), y: snap(spot.y - Math.min(...nodes.map((n) => n.y))) };
+    const by = offset ?? { x: snap(spot.x - Math.min(...both.map((n) => n.x))), y: snap(spot.y - Math.min(...both.map((n) => n.y))) };
     for (const n of nodes) {
       n.id = ids.get(n.id)!;
       n.x += by.x;
       n.y += by.y;
+    }
+    for (const f of frames) {
+      f.id = uid();
+      f.x += by.x;
+      f.y += by.y;
     }
     for (const w of wires) {
       w.id = uid();
@@ -459,12 +571,13 @@ export class Editor {
       for (const d of defs) if (nodes.some((n) => n.def === d.id)) bringDef(g, d);
       g.nodes.push(...nodes);
       g.wires.push(...wires);
+      addFrames(g, frames);
       if (nodes.some((n) => n.kind === 'custom')) repair(g);
     });
-    this.doc.select(nodes.map((n) => n.id));
+    this.doc.select(nodes.map((n) => n.id), null, frames.map((f) => f.id));
   }
   duplicate() {
-    if (this.doc.selected.size) this.paste(this.clip(), { x: GRID * 2, y: GRID * 2 });
+    if (this.doc.any) this.paste(this.clip(), { x: GRID * 2, y: GRID * 2 });
   }
   breakPin(end: End) {
     this.doc.edit((g) => { g.wires = g.wires.filter((w) => !same(w.from, end) && !same(w.to, end)); });
@@ -484,6 +597,7 @@ export class Editor {
     this.pointer = p;
     const field = target.closest('input, select, button');
     const id = target.closest<HTMLElement>('.node')?.dataset.id, end = this.endAt(target), wire = target.closest<SVGElement>('.wire')?.dataset.wire;
+    const frame = target.closest<HTMLElement>('.frame')?.dataset.frame, edge = target.closest<HTMLElement>('.frame-edge')?.dataset.edge;
     if (field && e.button === 0) {
       if (id && !this.doc.selected.has(id)) this.doc.select([id]);
       return;
@@ -510,11 +624,21 @@ export class Editor {
       this.pull(p, null);
     } else if (e.button === 0 && id) {
       const add = e.shiftKey || e.ctrlKey || e.metaKey, on = this.doc.selected.has(id);
-      if (add) this.doc.select(on ? [...this.doc.selected].filter((s) => s !== id) : [...this.doc.selected, id]);
+      if (add) this.doc.select(on ? [...this.doc.selected].filter((s) => s !== id) : [...this.doc.selected, id], null, this.doc.frames);
       else if (!on) this.doc.select([id]);
       if (add && on) return;
+      this.carry(p, id, add);
+    } else if (e.button === 0 && frame && edge) {
+      const { x, y, w, h } = this.doc.frame(frame)!;
+      this.doc.select([], null, [frame]);
       this.doc.hold();
-      this.drag = { what: 'nodes', start: p, moved: false, id, add, from: new Map([...this.doc.selected].map((s) => [s, { x: this.doc.node(s)!.x, y: this.doc.node(s)!.y }])) };
+      this.drag = { what: 'size', start: p, id: frame, edge, from: { x, y, w, h } };
+    } else if (e.button === 0 && frame) {
+      const add = e.shiftKey || e.ctrlKey || e.metaKey, on = this.doc.frames.has(frame);
+      if (add) this.doc.select(this.doc.selected, null, on ? [...this.doc.frames].filter((s) => s !== frame) : [...this.doc.frames, frame]);
+      else if (!on) this.doc.select([], null, [frame]);
+      if (add && on) return;
+      this.carry(p, frame, add);
     } else if (e.button === 0 && wire) {
       if (e.altKey) this.doc.edit((g) => { g.wires = g.wires.filter((w) => w.id !== wire); });
       else this.doc.select([], wire);
@@ -522,15 +646,26 @@ export class Editor {
     } else if (e.button === 0 && e.pointerType !== 'touch') {
       const box = h('div', { class: 'marquee' });
       this.root.append(box);
-      const keep = e.shiftKey || e.ctrlKey || e.metaKey ? new Set(this.doc.selected) : new Set<string>();
-      this.doc.select(keep);
-      this.drag = { what: 'box', start: p, keep, box };
+      const more = e.shiftKey || e.ctrlKey || e.metaKey, keep = new Set(more ? this.doc.selected : []), keepFrames = new Set(more ? this.doc.frames : []);
+      this.doc.select(keep, null, keepFrames);
+      this.drag = { what: 'box', start: p, keep, keepFrames, box };
     } else {
       if (e.button === 0) this.doc.select([]);
       this.drag = { what: 'pan', button: e.button, start: p, from: { ...this.pan }, moved: false, target };
     }
     this.root.setPointerCapture(e.pointerId);
   };
+
+  /** Starts to move what is selected. Frames take along everything that is completely inside them now. */
+  private carry(start: XY, id: string, add: boolean) {
+    const { nodes, frames } = this.inside(this.doc.frames), at = ({ x, y }: XY): XY => ({ x, y });
+    this.doc.hold();
+    this.drag = {
+      what: 'nodes', start, moved: false, id, add,
+      from: new Map([...[...this.doc.selected].map((s) => this.doc.node(s)!), ...nodes].map((n) => [n.id, at(n)])),
+      frames: new Map([...[...this.doc.frames].map((s) => this.doc.frame(s)!), ...frames].map((f) => [f.id, at(f)])),
+    };
+  }
 
   private move = (e: PointerEvent) => {
     if (!e.isPrimary) return;
@@ -548,15 +683,39 @@ export class Editor {
     } else if (d.what === 'nodes') {
       if (!d.moved && !far) return;
       d.moved = true;
+      // With a frame, everything moves by the same distance, so that what is inside stays where it is in the frame.
+      const held = d.frames.size ? d.frames.get(d.id) ?? d.from.get(d.id) : undefined;
+      const by = held && { x: snap(held.x + dx / this.zoom) - held.x, y: snap(held.y + dy / this.zoom) - held.y };
       for (const [id, from] of d.from) {
         const n = this.doc.node(id), v = this.views.get(id);
         if (!n || !v) continue;
-        n.x = snap(from.x + dx / this.zoom);
-        n.y = snap(from.y + dy / this.zoom);
+        n.x = by ? from.x + by.x : snap(from.x + dx / this.zoom);
+        n.y = by ? from.y + by.y : snap(from.y + dy / this.zoom);
         v.root.style.left = `${n.x}px`;
         v.root.style.top = `${n.y}px`;
       }
+      for (const [id, from] of d.frames) {
+        const f = this.doc.frame(id);
+        if (!f || !by) continue;
+        f.x = from.x + by.x;
+        f.y = from.y + by.y;
+        this.place(f);
+      }
+      if (by) this.titles();
       this.route(new Set(d.from.keys()));
+    } else if (d.what === 'size') {
+      const f = this.doc.frame(d.id);
+      if (!f) return;
+      const { x, y, w, h } = d.from, right = x + w, bottom = y + h, mx = dx / this.zoom, my = dy / this.zoom;
+      Object.assign(f, d.from);
+      if (far) {
+        if (d.edge.includes('w')) f.x = Math.min(snap(x + mx), right - MIN_W);
+        if (d.edge.includes('n')) f.y = Math.min(snap(y + my), bottom - MIN_H);
+        f.w = d.edge.includes('e') ? Math.max(MIN_W, snap(right + mx) - x) : right - f.x;
+        f.h = d.edge.includes('s') ? Math.max(MIN_H, snap(bottom + my) - y) : bottom - f.y;
+      }
+      this.place(f);
+      this.titles();
     } else {
       const box = this.root.getBoundingClientRect();
       const [x0, x1] = [Math.min(p.x, d.start.x), Math.max(p.x, d.start.x)], [y0, y1] = [Math.min(p.y, d.start.y), Math.max(p.y, d.start.y)];
@@ -565,7 +724,12 @@ export class Editor {
         const r = v.root.getBoundingClientRect();
         return r.left < x1 && r.right > x0 && r.top < y1 && r.bottom > y0;
       });
-      this.doc.select(new Set([...d.keep, ...hit.map(([id]) => id)]));
+      // A frame only counts when all of it is in the box. Otherwise it would be in the way of selecting what is inside.
+      const whole = [...this.boxes].filter(([, el]) => {
+        const r = el.getBoundingClientRect();
+        return r.left >= x0 && r.right <= x1 && r.top >= y0 && r.bottom <= y1;
+      });
+      this.doc.select(new Set([...d.keep, ...hit.map(([id]) => id)]), null, new Set([...d.keepFrames, ...whole.map(([id]) => id)]));
     }
   };
 
@@ -576,7 +740,12 @@ export class Editor {
     this.stop();
     if (d.what === 'nodes') {
       this.doc.release();
-      if (!d.moved && !d.add) this.doc.select([d.id]);
+      if (d.moved || d.add) return;
+      // Without moving, it was a click, which selects only this one.
+      if (d.frames.has(d.id)) this.doc.select([], null, [d.id]);
+      else this.doc.select([d.id]);
+    } else if (d.what === 'size') {
+      this.doc.release();
     } else if (d.what === 'pan') {
       if (!d.moved && d.button === 2) this.menu(d.target, p);
     } else if (d.what === 'wire') {
@@ -609,6 +778,11 @@ export class Editor {
     this.stop();
     if (d.what === 'nodes') {
       for (const [id, from] of d.from) Object.assign(this.doc.node(id)!, from);
+      for (const [id, from] of d.frames) Object.assign(this.doc.frame(id)!, from);
+      this.doc.release();
+      this.sync();
+    } else if (d.what === 'size') {
+      Object.assign(this.doc.frame(d.id)!, d.from);
       this.doc.release();
       this.sync();
     } else if (d.what === 'wire' && d.removed) {
@@ -656,7 +830,7 @@ export class Editor {
   }
 
   private menu(target: Element, p: XY) {
-    const end = this.endAt(target), wire = target.closest<SVGElement>('.wire')?.dataset.wire, id = target.closest<HTMLElement>('.node')?.dataset.id;
+    const end = this.endAt(target), wire = target.closest<SVGElement>('.wire')?.dataset.wire, id = target.closest<HTMLElement>('.node')?.dataset.id, frame = target.closest<HTMLElement>('.frame')?.dataset.frame;
     if (wire) {
       this.doc.select([], wire);
       openActions(p.x, p.y, 'Wire', [['Disconnect', 'Del', () => this.doc.deleteSelected()]]);
@@ -665,15 +839,39 @@ export class Editor {
     } else if (id) {
       if (!this.doc.selected.has(id)) this.doc.select([id]);
       const count = this.doc.selected.size;
-      openActions(p.x, p.y, count > 1 ? `${count} parts` : this.doc.node(id)!.name, [
+      openActions(p.x, p.y, count > 1 || this.doc.frames.size ? this.chosenText() : this.doc.node(id)!.name, [
         ...(count === 1 && this.doc.node(id)!.def ? [['Edit this node', 'Double-click', () => this.onOpen(this.doc.node(id)!.def!)] as [string, string, () => void]] : []),
         ...(count === 1 ? [['Rename', 'F2', () => this.onRename()] as [string, string, () => void]] : []),
         ['Cut', 'Ctrl+X', () => { this.copy(); this.doc.deleteSelected(); }],
         ['Copy', 'Ctrl+C', () => this.copy()],
         ['Duplicate', 'Ctrl+D', () => this.duplicate()],
+        [count === 1 ? 'Frame this part' : 'Frame these parts', 'C', () => this.addFrame()],
         ['Break all links', '', () => this.doc.edit((g) => { g.wires = g.wires.filter((w) => !this.doc.selected.has(w.from.node) && !this.doc.selected.has(w.to.node)); })],
         ['Delete', 'Del', () => this.doc.deleteSelected()],
       ]);
-    } else this.palette(p);
+    } else if (frame) this.frameMenu(frame, p);
+    else this.palette(p);
+  }
+  private chosenText() {
+    const text = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []);
+    return [...text(this.doc.selected.size, 'part'), ...text(this.doc.frames.size, 'frame')].join(', ');
+  }
+  private frameMenu(id: string, p: XY) {
+    if (!this.doc.frames.has(id)) this.doc.select([], null, [id]);
+    const one = this.doc.frames.size === 1 && !this.doc.selected.size, { nodes, frames } = this.inside(this.doc.frames), full = nodes.length + frames.length > 0;
+    openActions(p.x, p.y, one ? this.doc.frame(id)!.name : this.chosenText(), [
+      ...(one ? [['Rename', 'F2', () => this.onRename()] as Action] : []),
+      ['Color…', '', () => openActions(p.x, p.y, 'Color', Object.entries(FRAME_COLORS).map(([name, color]): Action => [name[0]!.toUpperCase() + name.slice(1), this.doc.frame(id)?.color === name ? '✓' : '', () => this.colorFrames(name), color]))],
+      ...(full ? [['Fit to contents', '', () => this.fitFrames()], ['Select contents', '', () => this.doc.select(nodes.map((n) => n.id), null, frames.map((f) => f.id))]] as Action[] : []),
+      ['Duplicate', 'Ctrl+D', () => this.duplicate()],
+      ['Delete', 'Del', () => this.doc.deleteSelected()],
+      ...(full ? [['Delete with contents', '', () => this.doc.edit((g) => {
+        removeNodes(g, new Set([...this.doc.selected, ...nodes.map((n) => n.id)]));
+        removeFrames(g, new Set([...this.doc.frames, ...frames.map((f) => f.id)]));
+      })] as Action] : []),
+    ]);
+  }
+  colorFrames(color: string) {
+    this.doc.edit(() => { for (const id of this.doc.frames) this.doc.frame(id)!.color = color; });
   }
 }

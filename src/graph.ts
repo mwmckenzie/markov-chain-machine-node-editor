@@ -1,4 +1,6 @@
 // The machine as it is drawn: nodes and wires, the rules for connecting them, and what is still missing.
+import { readFrames } from './frames';
+import type { Frame } from './frames';
 import { KINDS, PORT_TYPES, TYPES, VALUE_PIN, portPin } from './kinds';
 import type { Kind, Pin, PortType, WireType } from './kinds';
 import { OPS } from './ops';
@@ -49,6 +51,8 @@ export interface Graph {
   /** custom node: what it does, and its color */
   what?: string;
   color?: string;
+  /** titled boxes behind the parts. Left out when there are none. */
+  frames?: Frame[];
 }
 /** Something inside a custom node that is shown on its surface: a socket or a setting of a part, or a port (without a key). */
 export interface Shown { node: string; key: string; name: string }
@@ -445,10 +449,11 @@ export function bringDef(g: Graph, def: Def) {
 // Files
 
 const MACHINE = 'markov-machine', NODE = 'markov-node';
-/** Leaves out custom nodes that are not used any more. */
+/** Leaves out custom nodes that are not used any more, and whatever is empty. What is optional always comes last, because
+ * the text of two graphs is compared to find out whether something changed. */
 export function tidy(g: Graph): Graph {
-  const used = new Set(g.nodes.map((n) => n.def));
-  return { ...g, defs: g.defs.filter((d) => used.has(d.id)).map((d) => ({ ...d, graph: tidy(d.graph) })) };
+  const used = new Set(g.nodes.map((n) => n.def)), { frames, ...rest } = g;
+  return { ...rest, defs: g.defs.filter((d) => used.has(d.id)).map((d) => ({ ...d, graph: tidy(d.graph) })), ...(frames?.length ? { frames } : {}) };
 }
 export const machineFile = (g: Graph) => JSON.stringify({ format: MACHINE, version: 3, ...tidy(g) }, null, 2);
 export const nodeFile = (d: Def) => JSON.stringify({ format: NODE, version: 1, id: d.id, updated: d.updated, graph: tidy(d.graph) }, null, 2);
@@ -516,6 +521,8 @@ export function readGraph(data: any, inside = false, depth = 0): Graph {
     // Keeping the id makes it possible to tell whether something changed since the last save.
     if (v && v.ok && id && !g.wires.some((o) => o.id === id)) v.wire.id = id;
   }
+  const frames = readFrames(data.frames);
+  if (frames.length) g.frames = frames;
   return g;
 }
 

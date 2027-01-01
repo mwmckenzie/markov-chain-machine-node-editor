@@ -31,7 +31,8 @@ interface Tab {
   place?: { pan: { x: number; y: number }; zoom: number };
 }
 const text = (g: Graph) => JSON.stringify(tidy(g));
-const changed = (t: Tab) => text(t.doc.graph) !== t.saved && (t.doc.graph.nodes.length > 0 || t.saved !== '');
+const blank = (g: Graph) => !g.nodes.length && !g.frames?.length;
+const changed = (t: Tab) => text(t.doc.graph) !== t.saved && (!blank(t.doc.graph) || t.saved !== '');
 
 function makeTab(type: Tab['type'], id: string | null, graph: Graph, saved = ''): Tab {
   const machine = new Machine(graph);
@@ -257,7 +258,7 @@ async function importFile(file: File) {
 }
 function exportTab() {
   const g = active.doc.graph;
-  if (!g.nodes.length) return toast('There is nothing to export yet.');
+  if (blank(g)) return toast('There is nothing to export yet.');
   if (active.type === 'node') download(`${fileName(g.name)}.node.json`, nodeFile({ id: active.id!, updated: Date.now(), graph: g }), 'application/json');
   else download(`${fileName(g.name)}.machine.json`, machineFile(g), 'application/json');
 }
@@ -409,7 +410,7 @@ function status() {
   const issues = $<HTMLButtonElement>('issues');
   issues.hidden = !open.length;
   issues.textContent = `${open.length} unfinished`;
-  $('empty').hidden = g.nodes.length > 0;
+  $('empty').hidden = !blank(g);
   $('empty-example').hidden = active.type === 'node';
   $('empty-open').hidden = active.type === 'node' || !store.machines().length;
   $<HTMLButtonElement>('undo').disabled = !active.doc.canUndo;
@@ -505,6 +506,7 @@ $<HTMLInputElement>('repeat').addEventListener('change', (e) => {
 editor.onZoom = (z) => { $('zoom').textContent = z === 1 ? 'Zoom 1:1' : `Zoom ${Math.round(z * 100)}%`; };
 editor.onRename = () => details.rename();
 editor.onOpen = details.onOpen = openNode;
+details.onFrameColor = (color) => editor.colorFrames(color);
 
 addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement, key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
@@ -527,12 +529,13 @@ addEventListener('keydown', (e) => {
     else if (key === 'x') { editor.copy(); active.doc.deleteSelected(); }
     else if (key === 'v') editor.paste();
     else if (key === 'd') run(() => editor.duplicate());
-    else if (key === 'a') run(() => active.doc.select(active.doc.graph.nodes.map((n) => n.id)));
+    else if (key === 'a') run(() => active.doc.select(active.doc.graph.nodes.map((n) => n.id), null, active.doc.graph.frames?.map((f) => f.id)));
     else if (key === 'o') run(openSaved);
     return;
   }
   if (key === 'delete' || key === 'backspace') run(() => active.doc.deleteSelected());
   else if (key === 'escape') { closeMenu(); editor.cancel(); active.doc.select([]); }
+  else if (key === 'c') run(() => editor.addFrame());
   else if (key === 'f') run(() => editor.fit());
   else if (key === 'home') run(() => editor.fit(true));
   else if (key === 'f2') run(() => details.rename());

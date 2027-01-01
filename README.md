@@ -79,6 +79,24 @@ A dual sensor combines its two numbers with one of these. If there is no answer,
 
 Use **Once in B tries** when you know a chance and count separate tries, such as contacts. Use **Rate A over B** when you know a rate and a length of time. Simply multiplying A and B goes wrong for large numbers: with 600 ill people and a chance of 0.002 each, it says 1.2, and the right answer is 0.7.
 
+## Frames
+
+A frame is a titled, colored box behind a group of parts. It keeps a large machine readable: from far away, the titles stay large enough to read. The machine runs exactly the same with and without frames.
+
+| To do this | Do that |
+| --- | --- |
+| frame some parts | select them and press **C**, or right-click them and choose **Frame these parts** |
+| draw an empty frame | press **C** with nothing selected |
+| move a frame | drag its title bar; everything that is completely inside when you start comes along, other frames too |
+| resize it | drag an edge or a corner; the parts stay where they are |
+| rename it | double-click the title, or press **F2** |
+| change its color | click the title bar and pick one in the panel at the right |
+| remove it | **Delete**; the parts stay |
+
+Right-click the title bar for the rest, such as **Fit to contents**, **Select contents** and **Delete with contents**. Inside a frame, the mouse does what it does everywhere else. To select a frame together with its parts, drag a box around all of it.
+
+Frames also work in the node builder. There they belong to the custom node.
+
 ## Your own nodes
 
 Whatever you build twice can become a node of its own, with a surface that shows only what matters. **New node +** opens the node builder.
@@ -145,9 +163,10 @@ So nothing moves through more than one node a day, and it makes no difference in
 | break wires | **Alt**+click a wire or a socket |
 | move wires to another socket | **Ctrl**+drag the socket |
 | move around, zoom | drag with the right button, turn the wheel |
-| select several | drag a frame |
-| see the selected parts, or everything | **F**, **Home** |
-| rename a part, or open a custom node | double-click it |
+| select several | drag a box around them |
+| draw a [frame](#frames) around the selected parts | **C** |
+| see what is selected, or everything | **F**, **Home** |
+| rename a part or a frame, or open a custom node | double-click it |
 | copy, cut, paste, duplicate, select all | **Ctrl**+**C**, **X**, **V**, **D**, **A** |
 | undo, redo | **Ctrl**+**Z**, **Ctrl**+**Y** |
 | save, open | **Ctrl**+**S**, **Ctrl**+**O** |
@@ -186,6 +205,7 @@ It is written in TypeScript without a framework, and built with Vite.
 | `src/kinds.ts` | the eight parts, their sockets and the types of the wires |
 | `src/ops.ts` | the equations |
 | `src/graph.ts` | the drawn machine, the rules for connecting, custom nodes, and the file format |
+| `src/frames.ts` | frames: their colors and sizes, and reading them from a file |
 | `src/machine.ts` | the engine |
 | `src/store.ts` | what is kept in the browser |
 | `src/editor.ts` | the canvas and the mouse |
@@ -197,7 +217,7 @@ It is written in TypeScript without a framework, and built with Vite.
 
 - `tests/machine.test.ts`: every part, the dice (average and spread), editing while it runs, and the comparison with the explorer
 - `tests/ops.test.ts`: every equation against a known answer
-- `tests/graph.test.ts`: which sockets fit, custom nodes, files (damaged ones too), and undo
+- `tests/graph.test.ts`: which sockets fit, custom nodes, files (damaged ones too), frames, and undo
 - `tests/examples.test.ts`: the examples against the exact formulas
 - `tests/store.test.ts`: what the browser keeps
 - `tests/browser.mjs`: the built site in Chrome, from the first node to export and import. With `SITE=<address>`, it tests a published site.

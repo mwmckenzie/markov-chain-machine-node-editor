@@ -60,6 +60,25 @@ h2, h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: 8
 #canvas.far { background-image: linear-gradient(#161616 1px, transparent 1px), linear-gradient(90deg, #161616 1px, transparent 1px); background-size: var(--coarse) var(--coarse); }
 #canvas.panning { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.frames { position: absolute; isolation: isolate; }
+/* Only the title bar and the edges catch the mouse. --far makes up for the zoom: 1 up close, and more from far away. */
+.frame { position: absolute; pointer-events: none; --top: calc(32px - var(--bar)); --grip: calc(8px * var(--far)); border-radius: 6px; background: color-mix(in srgb, var(--frame) 13%, transparent); box-shadow: inset 0 0 0 calc(1.5px * var(--far)) color-mix(in srgb, var(--frame) 75%, transparent); }
+.frame.selected { box-shadow: 0 0 0 calc(2px * var(--far)) var(--select); }
+.frame-title { position: absolute; left: 0; right: 0; top: var(--top); height: var(--bar); padding: 0 calc(8px * var(--far)); border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--frame) 78%, #101010); color: #fff; font-size: calc(15px * var(--far)); font-weight: 600; line-height: var(--row); pointer-events: auto; cursor: grab; }
+.frame.selected .frame-title { box-shadow: 0 0 0 calc(2px * var(--far)) var(--select); }
+.frame-labels { position: absolute; z-index: 1; pointer-events: none; }
+.frame-labels div { position: absolute; width: max-content; height: var(--row); padding: 0 calc(8px * var(--far)); border-radius: 6px; background: color-mix(in srgb, var(--frame) 78%, #101010); color: #fff; font-size: calc(15px * var(--far)); font-weight: 600; line-height: var(--row); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.frame-title span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.frame-edge { position: absolute; pointer-events: auto; }
+[data-edge=n], [data-edge=s] { left: 0; right: 0; height: var(--grip); cursor: ns-resize; }
+[data-edge=w], [data-edge=e] { top: var(--top); bottom: 0; width: min(var(--grip), 15%); cursor: ew-resize; }
+[data-edge=nw], [data-edge=ne], [data-edge=sw], [data-edge=se] { width: min(calc(var(--grip) * 1.5), 20%); height: calc(var(--grip) * 1.5); }
+[data-edge^=n] { top: calc(var(--top) - var(--grip) / 2); }
+[data-edge^=s] { bottom: calc(var(--grip) / -2); }
+[data-edge$=w] { left: calc(var(--grip) / -2); }
+[data-edge$=e] { right: calc(var(--grip) / -2); }
+[data-edge=nw], [data-edge=se] { cursor: nwse-resize; }
+[data-edge=ne], [data-edge=sw] { cursor: nesw-resize; }
 .wires { position: absolute; overflow: visible; }
 .wires path { fill: none; }
 .path { stroke: var(--wire); stroke-width: 2; opacity: .75; pointer-events: none; }
@@ -174,6 +193,11 @@ i { width: 12px; height: 3px; border-radius: 2px; flex: none; }
 .setting select { max-width: 132px; }
 textarea { resize: vertical; }
 input[type=color] { width: 44px; height: 26px; padding: 1px; background: none; border: 1px solid var(--edge); border-radius: 4px; }
+.swatches { display: flex; gap: 5px; }
+.swatch { width: 20px; height: 20px; padding: 0; border-radius: 4px; flex: none; }
+.swatch[aria-pressed=true] { outline: 2px solid #fff; outline-offset: 1px; }
+.action .swatch { width: 14px; height: 14px; }
+.action .swatch + span { flex: 1; }
 .wide { width: 100%; justify-content: center; margin-top: 10px; }
 
 #tabs { display: flex; align-items: stretch; gap: 2px; background: #0f0f0f; padding: 4px 8px 0; min-height: 34px; }

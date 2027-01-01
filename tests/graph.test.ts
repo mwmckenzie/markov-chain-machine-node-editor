@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Doc } from '../src/doc';
 import { EXAMPLES } from '../src/examples';
+import { FRAME_COLORS, MIN_H, MIN_W, addFrames, around, holds, makeFrame, removeFrames } from '../src/frames';
 import { bringDef, connect, emptyGraph, findNode, flatten, fromFile, issuesOf, machineFile, nodeFile, orderSurface, pinsOf, readGraph, removeNodes, setSetting, settingOf, surfaceOf, tidy, toggleShown, tryConnect, typeOf, updateDefs, uses } from '../src/graph';
 import type { Graph } from '../src/graph';
 import { KINDS, PARTS, TYPES } from '../src/kinds';
@@ -222,6 +223,72 @@ describe('files', () => {
     });
     const m = run(new Average(g), 1);
     expect([m.shown('a'), m.shown('b'), findNode(g, 's')!.routes]).toEqual([25, 75, ['Ill', 'Well']]);
+  });
+});
+
+describe('frames', () => {
+  const box = { x: 16, y: 32, w: 400, h: 240 };
+  test('there is a small palette, without the colors of the wire types', () => {
+    const wires = new Set(Object.values(TYPES).map((t) => t.color));
+    expect(Object.values(FRAME_COLORS).filter((c) => wires.has(c))).toEqual([]);
+  });
+  test('they survive export and import, in machines and in custom nodes', () => {
+    const g = draw([['node', 'A']]), inside = counter();
+    addFrames(g, [{ ...makeFrame(box, 'Gut', 'rust'), id: 'f' }, makeFrame(box)]);
+    addFrames(inside, [makeFrame(box, 'Inside')]);
+    define(g, 'counter', inside);
+    add(g, 'custom', 'X', { def: 'counter' });
+    expect(reopen(g)).toEqual(g);
+    expect(reopen(g).frames![0]).toEqual({ id: 'f', name: 'Gut', color: 'rust', ...box });
+    const def = { id: 'counter', updated: 5, graph: inside }, found = fromFile(nodeFile(def));
+    expect('node' in found && found.node).toEqual(def);
+  });
+  test('damaged ones are repaired or left out', () => {
+    const g = readGraph({ nodes: [], wires: [], frames: [null, 7, [], { id: 'a', name: '  ', x: 'left', y: null, w: -5, h: 1e99, color: 'constructor' }, { id: 'a' }, { id: 'b', name: 'x'.repeat(200), w: 320, h: Infinity, color: '#8fe35a', extra: 1 }] });
+    expect(g.frames).toEqual([
+      { id: 'a', name: 'Frame', x: 0, y: 0, w: MIN_W, h: 1e6, color: 'indigo' },
+      { id: 'b', name: 'x'.repeat(80), x: 0, y: 0, w: 320, h: 192, color: 'indigo' },
+    ]);
+    expect(Object.keys(readGraph({ nodes: [], wires: [], frames: 'none' }))).not.toContain('frames');
+  });
+  test('without frames, nothing about them is saved', () => {
+    const g = draw([['node', 'A']]), before = machineFile(g), f = makeFrame(box);
+    addFrames(g, [f]);
+    expect(machineFile(g)).not.toBe(before);
+    removeFrames(g, new Set([f.id]));
+    expect(machineFile(g)).toBe(before);
+    expect(machineFile({ ...g, frames: [] })).toBe(before);
+  });
+  test('one fits around its parts, on the grid, and holds only what is completely inside', () => {
+    const parts = [{ x: 5, y: 10, w: 168, h: 200 }, { x: 300, y: 40, w: 168, h: 90 }], f = around(parts);
+    expect([f.x, f.y, f.w, f.h].every((v) => v % 16 === 0)).toBe(true);
+    expect(parts.every((p) => holds(f, p))).toBe(true);
+    expect(holds(f, { ...parts[0]!, x: f.x - 1 })).toBe(false);
+    expect(around([{ x: 0, y: 0, w: 1, h: 1 }])).toMatchObject({ w: MIN_W, h: MIN_H });
+    expect(holds(around([f]), f)).toBe(true);
+  });
+  test('deleting one leaves the parts, and undo brings it back', () => {
+    const doc = new Doc(() => {}, draw([['node', 'A']])), f = makeFrame(box);
+    doc.edit((g) => addFrames(g, [f]));
+    doc.select([], null, [f.id]);
+    expect([doc.selected.size, doc.only, doc.any]).toEqual([0, undefined, true]);
+    doc.deleteSelected();
+    expect([doc.graph.nodes.length, doc.graph.frames, doc.frames.size]).toEqual([1, undefined, 0]);
+    doc.undo();
+    expect(doc.graph.frames).toEqual([f]);
+    doc.undo();
+    expect(doc.graph.frames).toBeUndefined();
+  });
+  test.each(EXAMPLES.map((e) => [e.name, e] as const))('“%s” gives the same numbers with and without them', (_, e) => {
+    const plain = e.open(), framed = structuredClone(plain), a = seeded(plain), b = seeded(framed);
+    for (let day = 1; day <= 60; day++) {
+      // Drawing a frame while the machine runs builds the engine again.
+      addFrames(framed, [makeFrame(box)]);
+      b.build(framed);
+      run(a, 1);
+      run(b, 1);
+      for (const n of plain.nodes) expect(b.shown(n.id), `${n.name} on day ${day}`).toBe(a.shown(n.id));
+    }
   });
 });
 

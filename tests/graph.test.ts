@@ -315,6 +315,23 @@ describe('undo', () => {
     doc.undo();
     expect([doc.graph.nodes.length, doc.graph.wires.length]).toEqual([2, 1]);
   });
+  test('undo and redo during a drag do nothing, and lose nothing', () => {
+    const doc = new Doc(() => {}), names = () => doc.graph.nodes.map((n) => n.id).join('');
+    for (const id of ['A', 'B', 'C']) doc.edit((g) => add(g, 'node', id));
+    doc.undo();
+    doc.hold();
+    for (let i = 0; i < 3; i++) {
+      doc.undo();
+      doc.redo();
+    }
+    expect(names()).toBe('AB');
+    doc.release(); // nothing was moved
+    expect([doc.canUndo, doc.canRedo]).toEqual([true, true]);
+    doc.redo();
+    expect(names()).toBe('ABC');
+    for (let i = 0; i < 3; i++) doc.undo();
+    expect([names(), doc.canUndo]).toEqual(['', false]);
+  });
   test('nothing changed is not a step', () => {
     const doc = new Doc(() => {}, draw([['node', 'A']]));
     doc.edit(() => {});

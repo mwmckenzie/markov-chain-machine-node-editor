@@ -65,8 +65,10 @@ export class Doc {
   undo = () => this.swap(this.undos, this.redos);
   redo = () => this.swap(this.redos, this.undos);
   private swap(from: string[], to: string[]) {
+    // During a drag nothing happens. Looking first keeps the step in its list.
+    if (this.held !== null) return;
     const next = from.pop();
-    if (next === undefined || this.held !== null) return;
+    if (next === undefined) return;
     to.push(JSON.stringify(this.graph));
     this.graph = JSON.parse(next);
     this.tidy();

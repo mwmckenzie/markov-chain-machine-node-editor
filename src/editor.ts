@@ -12,6 +12,8 @@ import type { Machine } from './machine';
 import { itemOf, openActions, openPalette } from './palette';
 import type { Action, Item } from './palette';
 
+/** far enough out for a machine of about 100 parts in a small window */
+const MIN_ZOOM = 0.05;
 const GRID = 16, SPARK_W = 88, SPARK_H = 20;
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 type XY = { x: number; y: number };
@@ -134,10 +136,10 @@ export class Editor {
   }
   private look() {
     this.world.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
-    // The fine grid disappears when it would be too dense.
-    const fine = GRID * this.zoom;
+    // The fine grid disappears when it would be too dense. From even further away, the lines of the coarse one move apart.
+    const fine = GRID * this.zoom, coarse = fine * 8;
     this.root.style.setProperty('--fine', `${fine}px`);
-    this.root.style.setProperty('--coarse', `${fine * 8}px`);
+    this.root.style.setProperty('--coarse', `${coarse < 12 ? coarse * 8 : coarse}px`);
     this.root.style.setProperty('--at', `${this.pan.x}px ${this.pan.y}px`);
     this.root.classList.toggle('far', this.zoom < 0.45);
     this.titles();
@@ -146,7 +148,7 @@ export class Editor {
   zoomBy(factor: number, at?: XY) {
     const box = this.root.getBoundingClientRect();
     const p = at ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }, before = this.toWorld(p);
-    this.zoom = Math.min(2, Math.max(0.12, this.zoom * factor));
+    this.zoom = Math.min(2, Math.max(MIN_ZOOM, this.zoom * factor));
     if (Math.abs(this.zoom - 1) < 0.03) this.zoom = 1;
     this.pan.x = p.x - box.left - before.x * this.zoom;
     this.pan.y = p.y - box.top - before.y * this.zoom;
@@ -163,7 +165,7 @@ export class Editor {
     }
     const x0 = Math.min(...shown.map((b) => b.x)), y0 = Math.min(...shown.map((b) => b.y));
     const x1 = Math.max(...shown.map((b) => b.x + b.w)), y1 = Math.max(...shown.map((b) => b.y + b.h));
-    this.zoom = Math.max(0.12, Math.min(1, (w - 80) / (x1 - x0), (ht - 120) / (y1 - y0)));
+    this.zoom = Math.max(MIN_ZOOM, Math.min(1, (w - 80) / (x1 - x0), (ht - 120) / (y1 - y0)));
     this.pan.x = w / 2 - ((x0 + x1) / 2) * this.zoom;
     this.pan.y = ht / 2 - ((y0 + y1) / 2) * this.zoom;
     this.look();

@@ -237,6 +237,13 @@ const frames = async ({ p, check, node, add, wire, pin, drag, type, count, expor
   for (let i = 0; i < 8; i++) await p.click('#zoom-out');
   const size = () => title(0).locator('span').evaluate((e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().height / e.offsetHeight);
   check('the title stays readable from far away', [(await size()) >= 14, await p.textContent('#zoom')], [true, 'Zoom 17%']);
+  for (let i = 0; i < 8; i++) await p.click('#zoom-out');
+  const lines = await p.locator('#canvas').evaluate((e) => parseFloat(getComputedStyle(e).getPropertyValue('--coarse')));
+  check('and at the limit, where the grid is not too dense', [(await size()) >= 14, lines >= 12, await p.textContent('#zoom')], [true, true, 'Zoom 5%']);
+  await p.mouse.move(700, 500);
+  await p.mouse.wheel(0, 500);
+  await p.waitForTimeout(50);
+  check('the wheel stops there too', await p.textContent('#zoom'), 'Zoom 5%');
   await p.click('#fit');
   await p.waitForTimeout(400);
   await p.reload({ waitUntil: 'networkidle' });
@@ -258,6 +265,12 @@ const frames = async ({ p, check, node, add, wire, pin, drag, type, count, expor
   await title(0).click({ button: 'right' });
   await p.locator('.menu .action', { hasText: 'Delete with contents' }).click();
   check('or it goes with its contents', [(await names()).length, await count()], [0, '1 part, 0 wires']);
+  const wide = { format: 'markov-machine', version: 3, name: 'Wide', wires: [], nodes: [[0, 0], [12000, 3000]].map(([x, y], i) => ({ id: `n${i}`, kind: 'node', x, y })), frames: [{ id: 'f', name: 'All of it', x: -64, y: -96, w: 12480, h: 3520, color: 'teal' }] };
+  await p.setInputFiles('#file', { name: 'wide.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wide)) });
+  await p.locator('dialog button', { hasText: 'Don’t save' }).click();
+  await p.waitForFunction(() => document.querySelector('.frame-title')?.textContent === 'All of it');
+  const view = await p.locator('#canvas').boundingBox(), whole = await frame(0).boundingBox();
+  check('a very wide machine fits', [whole.x >= view.x, whole.x + whole.width <= view.x + view.width, parseInt((await p.textContent('#zoom')).slice(5)) < 12], [true, true, true]);
   await p.click('#new-node');
   await type(p.locator('dialog input'), 'Framed');
   await p.waitForSelector('#builder:not([hidden])');

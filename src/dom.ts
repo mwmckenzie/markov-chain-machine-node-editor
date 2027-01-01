@@ -94,11 +94,12 @@ export function numberBox(get: () => number, set: (v: number) => void, label: st
   return Object.assign(box, { sync: () => { if (document.activeElement !== box) box.value = show(); } });
 }
 
-export function textBox(get: () => string, set: (v: string) => void, label: string) {
-  const box = h('input', { type: 'text', class: 'text', 'aria-label': label, value: get(), maxlength: 80, spellcheck: 'false', autocomplete: 'off' });
+/** With `clear`, the box can be emptied, and then shows whatever takes the place of the text. */
+export function textBox(get: () => string, set: (v: string) => void, label: string, { max = 80, clear = false } = {}) {
+  const box = h('input', { type: 'text', class: 'text', 'aria-label': label, value: get(), maxlength: max, spellcheck: 'false', autocomplete: 'off' });
   box.addEventListener('change', () => {
     const v = box.value.trim();
-    if (v && v !== get()) set(v);
+    if ((v || clear) && v !== get()) set(v);
     box.value = get();
   });
   box.addEventListener('keydown', (e) => {

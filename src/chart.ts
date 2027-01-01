@@ -1,5 +1,6 @@
 // The history of up to four parts as lines, and the small line inside each part.
 import { format, h, svg } from './dom';
+import type { Label } from './tick';
 
 export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05'];
 export interface Series { id: string; name: string; color: string; values: readonly number[] }
@@ -44,6 +45,7 @@ export class Chart {
   private readonly tip = h('div', { class: 'chart-tip', hidden: true });
   private series: Series[] = [];
   private day = 0;
+  private label!: Label;
   /** where the pointer is, from 0 to 1 */
   private hover: number | null = null;
 
@@ -52,27 +54,28 @@ export class Chart {
     this.plot.addEventListener('pointermove', (e) => {
       const box = this.plot.getBoundingClientRect();
       this.hover = Math.min(1, Math.max(0, (((e.clientX - box.left) / box.width) * W - L) / (W - L - R)));
-      this.draw(this.series, this.day);
+      this.draw(this.series, this.day, this.label);
     });
     this.plot.addEventListener('pointerleave', () => {
       this.hover = null;
-      this.draw(this.series, this.day);
+      this.draw(this.series, this.day, this.label);
     });
   }
 
-  draw(series: Series[], day: number) {
+  draw(series: Series[], day: number, label: Label) {
     this.series = series;
     this.day = day;
+    this.label = label;
     const length = Math.max(0, ...series.map((s) => s.values.length));
     this.plot.replaceChildren();
     this.tip.hidden = true;
     if (length < 2) {
       const note = svg('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' });
-      note.textContent = 'Run a few days to see a chart';
+      note.textContent = 'Run the machine to see a chart';
       this.plot.append(note);
       return;
     }
-    // Parts that were added later have shorter histories. All of them end today.
+    // Parts that were added later have shorter histories. All of them end now.
     const first = day - length + 1;
     let lo = 0, hi = 0;
     for (const s of series) for (const v of s.values) {
@@ -92,8 +95,8 @@ export class Chart {
       this.plot.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' }));
       text(format(v), { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' });
     }
-    text(`day ${first}`, { x: L, y: H - 5 });
-    text(`day ${day}`, { x: W - R, y: H - 5, 'text-anchor': 'end' });
+    text(`${label.name} ${first}`, { x: L, y: H - 5 });
+    text(`${label.name} ${day}`, { x: W - R, y: H - 5, 'text-anchor': 'end' });
     for (const s of series) {
       const start = day - s.values.length + 1;
       if (s.values.length) this.plot.append(svg('path', { class: 'line', stroke: s.color, d: 'M' + thin(s.values, 240).map(([i, v]) => `${x(start + i).toFixed(1)} ${y(v).toFixed(1)}`).join('L') }));
@@ -106,7 +109,8 @@ export class Chart {
       if (v !== undefined) this.plot.append(svg('circle', { cx: x(at), cy: y(v), r: 4, fill: s.color, class: 'dot' }));
       return h('div', {}, h('i', { style: `background:${s.color}` }), h('b', {}, format(v ?? null)), h('span', {}, s.name));
     });
-    this.tip.replaceChildren(h('div', { class: 'tip-day' }, `Day ${at}`), ...rows);
+    const time = label.time(at);
+    this.tip.replaceChildren(h('div', { class: 'tip-day' }, `${label.title} ${at}`, time && ` · ${time}`), ...rows);
     this.tip.hidden = false;
     this.tip.classList.toggle('left', x(at) > W / 2);
   }

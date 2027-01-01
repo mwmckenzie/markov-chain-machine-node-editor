@@ -129,6 +129,8 @@ h2, h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: 8
 .day { left: 14px; top: 10px; display: grid; grid-template-columns: auto auto; gap: 0 10px; align-items: baseline; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
 .day b { font-size: 18px; }
 .day small { color: var(--soft); font-size: 12px; }
+#elapsed { grid-column: 2; margin-top: -3px; }
+.group .label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zoom { right: 14px; top: 10px; display: flex; align-items: center; gap: 5px; color: #ccc; }
 .zoom span { min-width: 74px; text-align: center; }
 .mark { right: 18px; bottom: 8px; font-size: 38px; font-weight: 800; color: #ffffff14; }
@@ -234,6 +236,8 @@ dialog > input { width: 100%; padding: 6px 9px !important; }
 .eye:hover { opacity: 1; background: #333; }
 .eye.on { opacity: 1; color: #6db3ff; }
 .eye.on path { fill: #6db3ff40; }
+.stands-for { min-width: 0; overflow-wrap: anywhere; }
+.time .num { width: 58px !important; }
 .setting-cell { display: flex; align-items: center; gap: 6px; }
 .source-cell { margin-left: 10px; }
 .row > .source-cell .num { margin: 0; }

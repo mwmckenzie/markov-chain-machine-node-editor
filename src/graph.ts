@@ -4,6 +4,8 @@ import type { Frame } from './frames';
 import { KINDS, PORT_TYPES, TYPES, VALUE_PIN, portPin } from './kinds';
 import type { Kind, Pin, PortType, WireType } from './kinds';
 import { OPS } from './ops';
+import { readTick } from './tick';
+import type { Tick } from './tick';
 
 /** How an adjuster follows its signal: slowly, and mapped from one range to another. */
 export interface Smooth {
@@ -53,6 +55,8 @@ export interface Graph {
   color?: string;
   /** titled boxes behind the parts. Left out when there are none. */
   frames?: Frame[];
+  /** machine: what one round of the engine is. Left out for a plain tick without a time. */
+  tick?: Tick;
 }
 /** Something inside a custom node that is shown on its surface: a socket or a setting of a part, or a port (without a key). */
 export interface Shown { node: string; key: string; name: string }
@@ -226,7 +230,7 @@ function conflict(g: Graph): string | null {
   for (const w of flat.wires) {
     if ((w.from.pin === 'a' || w.from.pin === 'b') && flows.get(w.from.node)?.has('things') && !findPin(flat, w.to)?.accepts?.includes('things')) return 'Things would end up inside a custom node where a number is needed';
   }
-  if (hasLoop(flat, ['splitter', 'pump'], ['in', 'amount'])) return 'This would go round forever within one day. Put a node in between';
+  if (hasLoop(flat, ['splitter', 'pump'], ['in', 'amount'])) return 'This would go round forever within one tick. Put a node in between';
   if (hasLoop(flat, ['sensor', 'dual'], ['read', 'a', 'b'])) return 'A sensor can’t read itself';
   return null;
 }
@@ -452,8 +456,8 @@ const MACHINE = 'markov-machine', NODE = 'markov-node';
 /** Leaves out custom nodes that are not used any more, and whatever is empty. What is optional always comes last, because
  * the text of two graphs is compared to find out whether something changed. */
 export function tidy(g: Graph): Graph {
-  const used = new Set(g.nodes.map((n) => n.def)), { frames, ...rest } = g;
-  return { ...rest, defs: g.defs.filter((d) => used.has(d.id)).map((d) => ({ ...d, graph: tidy(d.graph) })), ...(frames?.length ? { frames } : {}) };
+  const used = new Set(g.nodes.map((n) => n.def)), { frames, tick, ...rest } = g;
+  return { ...rest, defs: g.defs.filter((d) => used.has(d.id)).map((d) => ({ ...d, graph: tidy(d.graph) })), ...(frames?.length ? { frames } : {}), ...(tick ? { tick } : {}) };
 }
 export const machineFile = (g: Graph) => JSON.stringify({ format: MACHINE, version: 3, ...tidy(g) }, null, 2);
 export const nodeFile = (d: Def) => JSON.stringify({ format: NODE, version: 1, id: d.id, updated: d.updated, graph: tidy(d.graph) }, null, 2);
@@ -523,6 +527,9 @@ export function readGraph(data: any, inside = false, depth = 0): Graph {
   }
   const frames = readFrames(data.frames);
   if (frames.length) g.frames = frames;
+  // A custom node can be used in any machine, so it has no tick of its own.
+  const tick = inside ? undefined : readTick(data.tick);
+  if (tick) g.tick = tick;
   return g;
 }
 

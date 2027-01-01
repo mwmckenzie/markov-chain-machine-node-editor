@@ -268,6 +268,70 @@ const frames = async ({ p, check, node, add, wire, pin, drag, type, count, expor
   check('in the node builder it belongs to the node', own.graph.frames.length, 1);
 };
 
+const ticks = async ({ p, check, add, node, type, step, answer, menu, example }) => {
+  const counter = async () => [await p.textContent('#tick-name'), await p.textContent('#day'), await p.isVisible('#elapsed') ? await p.textContent('#elapsed') : ''];
+  const ends = async () => (await p.locator('#details .chart text').allTextContents()).slice(-2);
+  const name = p.locator('#details input[aria-label="Counts in"]'), amount = p.locator('#details input[aria-label="Amount of time"]'), unit = p.locator('#details select[aria-label="Unit of time"]');
+  const csv = async () => {
+    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('.link', { hasText: 'Save as CSV' }).click()]);
+    return readFileSync(await file.path(), 'utf8').split('\n').slice(0, 2);
+  };
+  /** Selects the part, and points at the end of its chart. */
+  const look = async () => {
+    await node(0).locator('.head').click();
+    const b = await p.locator('#details .chart').boundingBox();
+    await p.mouse.move(b.x + b.width - 5, b.y + 60);
+    return [await ends(), await p.textContent('.tip-day')];
+  };
+  await add('node', 400, 300);
+  await type(p.locator('input[aria-label="At once"]'), 190);
+  await step();
+  check('a new machine counts in ticks', [await counter(), await look(), await csv()], [['Tick', '190', ''], [['tick 1', 'tick 190'], 'Tick 190'], ['Tick,"Node"', '1,0']]);
+  await p.keyboard.press('Escape');
+  check('and the name is never empty', [await name.inputValue(), await amount.isHidden()], ['tick', true]);
+  await unit.selectOption('minutes');
+  await type(amount, 10);
+  check('10 minutes', [await counter(), await p.getAttribute('#step', 'title'), await look(), await csv()],
+    [['Tick', '190', '1 day 7 h 40 min'], 'Run 190 at once, 1 day 7 h 40 min (.)', [['tick 1', 'tick 190'], 'Tick 190 · 1 day 7 h 40 min'], ['Tick,Time,"Node"', '1,"10 min",0']]);
+  await p.keyboard.press('Escape');
+  await unit.selectOption('seconds');
+  await type(amount, 5);
+  check('5 seconds', await counter(), ['Tick', '190', '15 min 50 s']);
+  await type(amount, 0);
+  check('an amount of 0 is refused', await amount.inputValue(), '5');
+  await type(amount, 1);
+  await unit.selectOption('days');
+  check('1 day is called a day', [await counter(), await name.inputValue(), await look(), await csv()], [['Day', '190', ''], 'day', [['day 1', 'day 190'], 'Day 190'], ['Day,"Node"', '1,0']]);
+  await p.keyboard.press('Escape');
+  await unit.selectOption('no time');
+  await type(name, 'pulse');
+  await type(p.locator('#stop input'), 190);
+  await p.keyboard.press('.');
+  const said = [await p.textContent('#toast'), await p.textContent('#stop-label'), await p.getAttribute('#reset', 'title'), await p.getAttribute('#step', 'title'), await p.textContent('.stands-for')];
+  check('a word of its own is used everywhere', [await counter(), said, await look(), await csv()],
+    [['pulse', '190', ''], ['The machine stops at pulse 190. Reset it, or change “Stop at”.', 'Stop at pulse', 'Back to pulse 0', 'Run 190 at once (.)', 'One pulse stands for'], [['pulse 1', 'pulse 190'], 'pulse 190'], ['pulse,"Node"', '1,0']]);
+  await p.click('#new-node');
+  await answer('Inside');
+  await p.waitForSelector('#builder:not([hidden])');
+  check('the node builder counts in ticks, without a setting', [await counter(), await p.textContent('#stop-label'), await p.getAttribute('#reset', 'title'), await name.count()], [['Tick', '0', ''], 'Stop at tick', 'Back to tick 0', 0]);
+  await p.locator('.tab-name').first().click();
+  check('and back in the machine, every label follows', [await counter(), await p.textContent('#stop-label'), await p.getAttribute('#reset', 'title')], [['pulse', '190', ''], 'Stop at pulse', 'Back to pulse 0']);
+  await p.keyboard.press('Escape');
+  await type(name, '');
+  check('without the word, it is a tick again', [await name.inputValue(), await counter()], ['tick', ['Tick', '190', '']]);
+  await p.keyboard.press('Control+z');
+  check('which can be undone', await name.inputValue(), 'pulse');
+  await type(name, '<b>x</b>');
+  check('a name is text, and never HTML', [await p.textContent('#tick-name'), await p.locator('#tick-name b').count()], ['<b>x</b>', 0]);
+  await p.waitForTimeout(400);
+  await p.reload({ waitUntil: 'networkidle' });
+  check('it survives a reload', await p.textContent('#tick-name'), '<b>x</b>');
+  await example('weekly');
+  await p.locator('dialog button', { hasText: 'Don’t save' }).click();
+  await p.waitForFunction(() => document.querySelector('#tick-name').textContent === 'Week');
+  check('the weekly example counts in weeks', await p.textContent('#stop-label'), 'Stop at week');
+};
+
 const values = async ({ p, check, add, wire, node, type, pin }) => {
   await add('source', 300, 250);
   await add('source', 300, 450);
@@ -381,7 +445,7 @@ const guide = async ({ p, check }) => {
 };
 
 const start = Date.now();
-await Promise.all([group('editing', editing), group('running', running), group('values', values), group('frames', frames), group('custom nodes', custom), group('saving', saving), group('guide', guide, 'guide.html')]);
+await Promise.all([group('editing', editing), group('running', running), group('values', values), group('frames', frames), group('ticks', ticks), group('custom nodes', custom), group('saving', saving), group('guide', guide, 'guide.html')]);
 await browser.close();
 await server?.close();
 console.log(failed ? `\n${failed} failed` : `\nAll fine (${((Date.now() - start) / 1000).toFixed(0)} s)`);

@@ -23,18 +23,18 @@
     <div class="group run">
       <button id="play" class="main" aria-pressed="false" title="Play or pause (Space)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z"/><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><span id="play-label">Play</span></button>
       <button id="step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5v11l7-5.5zM11 3h2.500v10H11z"/></svg>Step</button>
-      <button id="reset" title="Back to day 0"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.500 3.500h9v9h-9z"/></svg>Reset</button>
+      <button id="reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.500 3.500h9v9h-9z"/></svg>Reset</button>
     </div>
     <div class="group">
       <label class="speed">Speed <input id="speed" type="range" min="0" step="1"><output id="speed-label"></output></label>
     </div>
-    <div class="group" role="group" aria-label="Days per step">
-      <span class="label">Days per step</span>
+    <div class="group" role="group" aria-label="At once">
+      <span class="label" title="How many one step runs">At once</span>
       <span class="segments"><button data-days="1">1</button><button data-days="7">7</button><button data-days="30">30</button></span>
       <span id="days"></span>
     </div>
     <div class="group">
-      <span class="label" title="0 is never">Stop at day</span><span id="stop"></span>
+      <span id="stop-label" class="label" title="0 is never">Stop at tick</span><span id="stop"></span>
     </div>
     <div class="group">
       <label title="Roll the same dice in every run"><input id="repeat" type="checkbox"> Same dice</label><span id="seed" hidden></span>
@@ -55,7 +55,7 @@
     </nav>
     <div id="stage">
       <div id="canvas"></div>
-      <div class="corner day"><small>Day</small><b id="day">0</b><small>Things in nodes</small><b id="things">0</b></div>
+      <div class="corner day"><small id="tick-name">Tick</small><b id="day">0</b><small id="elapsed" hidden></small><small>Things in nodes</small><b id="things">0</b></div>
       <div class="corner zoom"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom"></span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit" title="Show everything (Home)">Fit</button></div>
       <div class="corner mark" aria-hidden="true">MARKOV MACHINE</div>
       <div class="corner info"><span id="count"></span><button id="issues" hidden title="Select the parts that still need something"></button></div>

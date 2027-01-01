@@ -5,6 +5,7 @@ import type { Kind } from './kinds';
 
 export function epidemic(): Graph {
   const g = emptyGraph('Small epidemic');
+  g.tick = { time: { amount: 1, unit: 'day' } };
   const add = (kind: Kind, name: string, x: number, y: number, more: Partial<GNode> = {}) => {
     const n = Object.assign(makeNode(kind, x, y, name), more);
     g.nodes.push(n);

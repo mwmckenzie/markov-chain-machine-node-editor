@@ -10,6 +10,7 @@ import { KINDS, PORT_TYPES, TYPES } from './kinds';
 import type { WireType } from './kinds';
 import { OPS } from './ops';
 import type { Machine } from './machine';
+import { MAX_AMOUNT, NAME_LENGTH, UNIT_NAMES, cleanName, labelOf, setTick, validAmount } from './tick';
 
 export class Details {
   private signature = '';
@@ -58,7 +59,7 @@ export class Details {
     if (!this.doc.selected.size) return;
     for (const [node, pin, box] of this.fed) box.value = format(this.machine.brings(wireInto(this.doc.graph, node, pin)?.id));
     const { series, note } = this.series();
-    this.chart.draw(series, this.machine.day);
+    this.chart.draw(series, this.machine.day, labelOf(this.doc.graph));
     this.legend.replaceChildren(...series.map((s) => h('div', {}, h('i', { style: `background:${s.color}` }), h('span', {}, s.name), h('b', {}, format(s.values.at(-1) ?? this.machine.shown(s.id))))));
     if (note) this.legend.append(h('p', {}, note));
   }
@@ -74,8 +75,9 @@ export class Details {
     const save = () => {
       const { series } = this.series(), day = this.machine.day, length = Math.max(0, ...series.map((s) => s.values.length));
       const cell = (s: string) => `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`;
-      const rows = Array.from({ length }, (_, i) => [day - length + 1 + i, ...series.map((s) => s.values[i - (length - s.values.length)] ?? '')].join());
-      download('history.csv', [['Day', ...series.map((s) => cell(s.name))].join(), ...rows].join('\n'), 'text/csv');
+      const label = labelOf(this.doc.graph), timed = label.time(0) !== null;
+      const rows = Array.from({ length }, (_, i) => day - length + 1 + i).map((at, i) => [at, ...(timed ? [cell(label.time(at)!)] : []), ...series.map((s) => s.values[i - (length - s.values.length)] ?? '')].join());
+      download('history.csv', [[/^\w+$/.test(label.title) ? label.title : cell(label.title), ...(timed ? ['Time'] : []), ...series.map((s) => cell(s.name))].join(), ...rows].join('\n'), 'text/csv');
     };
     return h('section', {}, h('h3', {}, 'History', h('button', { class: 'link', onclick: save }, 'Save as CSV')), this.chart.root, this.legend);
   }
@@ -238,6 +240,24 @@ export class Details {
       ...(faces.length ? [h('div', { class: 'preview-box' }, preview), h('h4', {}, 'Left side'), list('in'), h('h4', {}, 'Right side'), list('out')] : []),
       h('p', { class: 'hint' }, 'Click the eye next to a value or socket to show it here. Use an Input or Output from the left when one wire serves several parts.'));
   }
+  /** What one round of the engine is: its name, and how much time it stands for. */
+  private counts() {
+    const tick = () => this.doc.graph.tick, set = (change: Parameters<typeof setTick>[1]) => this.doc.edit((g) => setTick(g, change));
+    const name = textBox(() => labelOf(this.doc.graph).name, (v) => set({ name: cleanName(v) }), 'Counts in', { max: NAME_LENGTH, clear: true });
+    name.title = 'Any word. Clear it to go back to the usual one.';
+    const amount = numberBox(() => tick()?.time?.amount ?? 1, (v) => { if (validAmount(v)) set({ time: { amount: v, unit: tick()!.time!.unit } }); }, 'Amount of time', { min: 0, max: MAX_AMOUNT });
+    const unit = choice(['no time', ...UNIT_NAMES.map((u) => `${u}s`)], () => UNIT_NAMES.indexOf(tick()?.time?.unit as never) + 1, (i) => set({ time: i ? { amount: tick()?.time?.amount ?? 1, unit: UNIT_NAMES[i - 1]! } : undefined }), 'Unit of time');
+    const label = h('span', { class: 'stands-for' });
+    this.boxes.push(name, amount, unit, { sync: () => {
+      label.textContent = `One ${labelOf(this.doc.graph).name} stands for`;
+      amount.hidden = !tick()?.time;
+    } });
+    return [
+      h('label', { class: 'field' }, h('span', {}, 'Counts in'), name),
+      h('div', { class: 'field' }, label, h('span', { class: 'setting-cell time' }, amount, unit)),
+      h('p', { class: 'hint' }, 'This changes the labels, not the chances.'),
+    ];
+  }
   private none() {
     const keys: [string, string][] = [
       ['Right-click', 'Add a part'], ['Drag from a pin', 'Connect, or add a part that fits'], ['Right-drag', 'Move around'], ['Wheel', 'Zoom'], ['Drag', 'Select several'], ['C', 'Frame the selected parts'],
@@ -255,7 +275,7 @@ export class Details {
       const color = keep(Object.assign(h('input', { type: 'color' }), { sync: () => { color.value = this.doc.graph.color ?? KINDS.custom.color; } }));
       color.addEventListener('change', () => this.doc.edit((g) => { g.color = color.value; }));
       rows.push(field('Description', what), field('Color', color));
-    }
+    } else rows.push(...this.counts());
     return [
       h('div', { class: 'details-head' }, h('div', {}, h('b', {}, this.inNode ? 'Custom node' : 'Machine'), h('small', {}, this.inNode ? 'Choose what can be seen of it from outside.' : 'Select a part to see its settings and its history.'))),
       h('section', {}, ...rows),

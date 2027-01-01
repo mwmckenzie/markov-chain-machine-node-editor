@@ -13,6 +13,7 @@ import { Machine, dice } from './machine';
 import { closeMenu, itemOf, openActions } from './palette';
 import type { Action, Item } from './palette';
 import * as store from './store';
+import { labelOf } from './tick';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = { rate: 5, days: 1, stop: 0, seed: 1, repeat: false };
@@ -336,7 +337,7 @@ function drawParts() {
 // Running
 
 let playing = false, last = 0, due = 0;
-/** Runs one step, which can be several days. Returns false at the last day. */
+/** Runs one step, which can be several ticks. Returns false at the last one. */
 function step(): boolean {
   const { machine } = active;
   for (let i = 0; i < settings.days; i++) {
@@ -350,11 +351,11 @@ function tick() {
   details.tick();
   numbers();
 }
-/** False, with an explanation, when the last day was reached. */
+/** False, with an explanation, when the last tick was reached. */
 function canRun() {
   if (!active.doc.graph.nodes.length) return false;
   if (!settings.stop || active.machine.day < settings.stop) return true;
-  toast(`The machine stops at day ${settings.stop}. Reset it, or change “Stop at”.`);
+  toast(`The machine stops at ${labelOf(active.doc.graph).name} ${settings.stop}. Reset it, or change “Stop at”.`);
   return false;
 }
 function play(on: boolean) {
@@ -400,12 +401,25 @@ function reset() {
 }
 
 function numbers() {
+  const time = labelOf(active.doc.graph).time(active.machine.day);
   $('day').textContent = String(active.machine.day);
+  $('elapsed').textContent = time;
+  $('elapsed').hidden = time === null;
   $('things').textContent = format(active.machine.things());
+}
+/** Everything around the canvas that says what the open machine counts. */
+function labels() {
+  const { name, title, time } = labelOf(active.doc.graph), took = time(settings.days);
+  $('tick-name').textContent = title;
+  $('stop-label').textContent = `Stop at ${name}`;
+  stopBox.setAttribute('aria-label', `Stop at ${name} (0 is never)`);
+  $('reset').title = `Back to ${name} 0`;
+  $('step').title = `Run ${settings.days === 1 ? `1 ${name}` : `${settings.days} at once`}${took === null ? '' : `, ${took}`} (.)`;
 }
 function status() {
   const g = active.doc.graph, flows = splitterFlows(g), open = g.nodes.filter((n) => issuesOf(g, n, flows).length);
   numbers();
+  labels();
   $('count').textContent = `${count(g.nodes.length, 'part')}, ${count(g.wires.length, 'wire')}`;
   const issues = $<HTMLButtonElement>('issues');
   issues.hidden = !open.length;
@@ -490,13 +504,14 @@ const setDays = (v: number) => {
   settings.days = Math.round(v);
   daysBox.sync();
   for (const b of document.querySelectorAll<HTMLElement>('[data-days]')) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === settings.days));
-  $('step').title = `Run ${count(settings.days, 'day')} (.)`;
+  labels();
 };
-const daysBox = numberBox(() => settings.days, setDays, 'Days per step', { min: 1, max: 1000 });
+const daysBox = numberBox(() => settings.days, setDays, 'At once', { min: 1, max: 1000 });
+const stopBox = numberBox(() => settings.stop, (v) => { settings.stop = Math.round(v); }, 'Stop at', { min: 0, max: 1e6 });
 $('days').append(daysBox);
+$('stop').append(stopBox);
 for (const b of document.querySelectorAll<HTMLElement>('[data-days]')) b.addEventListener('click', () => setDays(Number(b.dataset.days)));
 setDays(1);
-$('stop').append(numberBox(() => settings.stop, (v) => { settings.stop = Math.round(v); }, 'Stop at this day (0 is never)', { min: 0, max: 1e6 }));
 $('seed').append(numberBox(() => settings.seed, (v) => { settings.seed = Math.round(v); }, 'Number of the run', { min: 0, max: 2 ** 31 }));
 $<HTMLInputElement>('repeat').addEventListener('change', (e) => {
   settings.repeat = (e.target as HTMLInputElement).checked;

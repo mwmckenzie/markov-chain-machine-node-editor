@@ -279,5 +279,11 @@
       }
     }
   ],
-  "defs": []
+  "defs": [],
+  "tick": {
+    "time": {
+      "amount": 1,
+      "unit": "week"
+    }
+  }
 }

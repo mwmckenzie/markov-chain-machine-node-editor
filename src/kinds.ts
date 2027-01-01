@@ -59,11 +59,11 @@ const LOOK: WireType[] = ['reading', 'number'];
 export const KINDS: Record<Kind, KindSpec> = {
   node: {
     name: 'Node', color: '#8d9db3', sides: 0,
-    what: 'Holds a group of things. Each day it sends all of them on.',
+    what: 'Holds a group of things. Each tick it sends all of them on.',
     keywords: 'group state things people pool compartment',
     pins: [
-      input('in', 'In', 'things', FLOW, 'Arrivals. They join the group at the end of the day.', true),
-      output('out', 'Out', 'things', 'Sends the whole group on, every day. Without a wire, it stays.'),
+      input('in', 'In', 'things', FLOW, 'Arrivals. They join the group at the end of the tick.', true),
+      output('out', 'Out', 'things', 'Sends the whole group on, every tick. Without a wire, it stays.'),
       output('pool', 'Pool', 'pool', 'Lets a pump take things out of this group.', true),
       output('read', 'Count', 'reading', 'How many things are here. For sensors and dual sensors.', true),
     ],
@@ -75,7 +75,7 @@ export const KINDS: Record<Kind, KindSpec> = {
     pins: [
       input('in', 'In', 'any', FLOW, 'What gets split: things from a node, or a number from a sensor.', true),
       input('chance', 'Chance', 'chance', ['chance'], 'The chance of going to A. An adjuster can set it.'),
-      output('read', 'Total', 'reading', 'How much came in on the day before.', true),
+      output('read', 'Total', 'reading', 'How much came in on the tick before.', true),
       output('a', 'A', 'any', 'What passes the roll.'),
       output('b', 'B', 'any', 'All the rest.'),
     ],
@@ -86,7 +86,7 @@ export const KINDS: Record<Kind, KindSpec> = {
     keywords: 'read count measure watch',
     pins: [
       input('read', 'Reads', 'reading', LOOK, 'The part to look at.'),
-      output('out', 'Value', 'number', 'The number it read today.', true),
+      output('out', 'Value', 'number', 'The number it read on this tick.', true),
     ],
   },
   dual: {
@@ -116,22 +116,22 @@ export const KINDS: Record<Kind, KindSpec> = {
       input('from', 'From', 'pool', ['pool'], 'The node to take things from.'),
       input('amount', 'Amount', 'number', VALUE, 'How many things to move. Never more than there are.', true),
       output('out', 'Out', 'things', 'The things that were moved.'),
-      output('read', 'Moved', 'reading', 'How many things were moved on the day before.', true),
+      output('read', 'Moved', 'reading', 'How many things were moved on the tick before.', true),
     ],
   },
   source: {
     name: 'Source', color: '#cfc02a', sides: 6,
-    what: 'Holds a setting and sends it out every day.',
+    what: 'Holds a setting and sends it out every tick.',
     keywords: 'setting constant value parameter input',
     pins: [output('out', 'Value', 'number', 'The setting.', true)],
   },
   sink: {
     name: 'Sink', color: '#dc4343', sides: 6,
-    what: 'Adds up everything that flows in during a day.',
+    what: 'Adds up everything that flows in during a tick.',
     keywords: 'sum total collect end',
     pins: [
       input('in', 'In', 'any', FLOW, 'What to add up. Things that arrive here leave the machine.', true),
-      output('read', 'Total', 'reading', 'The total of the day before.', true),
+      output('read', 'Total', 'reading', 'The total of the tick before.', true),
     ],
   },
   custom: { name: 'Custom Node', color: '#4f6bd8', sides: -1, what: 'A graph of parts in one node.', keywords: '', pins: [] },
